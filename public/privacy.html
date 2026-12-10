@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+
+<script>try{var P=localStorage.getItem('tr-theme')||'paper';if(P==='auto')P=matchMedia('(prefers-color-scheme: dark)').matches?'github-dark':'github-light';document.documentElement.setAttribute('data-color-theme',P);document.documentElement.setAttribute('data-color-theme-pref',localStorage.getItem('tr-theme')||'paper');document.documentElement.setAttribute('data-skin',localStorage.getItem('tr-skin')||'paper');try{var B=JSON.parse(localStorage.getItem('tr-bg')||'null');if(B&&B.src){var U=String(B.src).replace(/"/g,'%22');document.documentElement.setAttribute('data-bg','on');document.documentElement.style.setProperty('--tr-bg-img','url("'+U+'")');document.documentElement.style.setProperty('--tr-bg-dim',String(typeof B.dim==='number'?B.dim:.2));document.documentElement.style.setProperty('--tr-bg-posy',B.posy==='top'||B.posy==='bottom'?B.posy:'center');if(B.text==='bold'||B.text==='glow')document.documentElement.setAttribute('data-bg-text',B.text)}}catch(e2){}}catch(e){}</script><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>隐私政策 · MTF群岛</title><link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/skin.css?v=20261208k">
+<script src="/theme.js?v=20261208k" defer></script>
+<script src="/liquid-glass.js" defer></script></head>
+<body>
+<header class="top"><div class="wrap"><a class="logo" href="/"><img class="logo-mark" src="/logo.png" alt="" width="27" height="27" decoding="async">MTF群岛</a></div></header>
+<main><div class="wrap doc">
+<h1>隐私政策</h1>
+<p class="muted">更新于 2026 年 12 月</p>
+<p class="lead">一句话原则：<b>能不收集就不收集，收集了只给该看的人看，到期就删，你随时能让它消失。</b></p>
+
+<h2>一、我们收集什么</h2>
+<p>只有三样：</p>
+<ul>
+  <li><b>邮箱</b>：只用来登录和收验证码。不在任何页面展示，不发营销邮件。</li>
+  <li><b>你自己填的资料</b>：昵称、城市（只到市一级）、联系方式（QQ / TG 等）、简介、想找什么。填不填、公开到什么程度，都由你决定。</li>
+  <li><b>必要的使用记录</b>：登录会话、你发出和收到的申请、举报与拉黑、每天查看联系方式的次数（用于防滥用，不用于画像）。</li>
+</ul>
+
+<h2>二、我们不收集什么</h2>
+<p>真名、身份证、手机号、精确位置、照片、通讯录、设备指纹、浏览轨迹。不接入任何第三方统计、广告或分析脚本，页面上的脚本全部来自本站。限流时只临时保存 IP 的不可逆哈希（SHA-256 加盐），原文不落库。</p>
+
+<h2>三、谁能看到你的资料（默认最小化）</h2>
+<ul>
+  <li><b>没登录的人</b>：只能看到昵称和城市。</li>
+  <li><b>登录用户</b>：再看得到简介和「想找什么」。</li>
+  <li><b>联系方式</b>：默认只有你批准过的人能看到；你也可以改成对所有登录用户公开。每人每天最多查看 10 次。</li>
+  <li><b>私信</b>：只有好友之间能发。消息到期自动彻底删除（不是隐藏）：文字 30 天、图片 3 天、语音 7 天。</li>
+  <li><b>运营者</b>：只在审核资料、处理举报时查看，且能看到的内容与普通登录用户相同。</li>
+</ul>
+<p>城市和联系方式属于敏感个人信息，第一次保存资料时我们会单独征求你的同意。</p>
+
+<h2>四、你的权利（随时可做，不用等我们）</h2>
+<ul>
+  <li>随时修改资料；<b>一键隐藏联系方式</b>，立即从群岛消失，正在进行的申请也立即失效。</li>
+  <li>谁申请看你的联系方式、谁看过了，都会记在「我的资料」里，你随时能查。</li>
+  <li><b>删除账号</b>：账号、资料、申请、好友、登录状态、消息全部删除，不可恢复。只保留一条不含个人信息的操作记录（「某账号已删除」）。</li>
+  <li>撤回同意：撤回同意等同于隐藏或删除，随时可做。</li>
+</ul>
+
+<h2>五、安全措施</h2>
+<ul>
+  <li>登录用邮箱验证码，会话凭据只存 SHA-256 哈希，不存明文密码。</li>
+  <li>邀请码 + 准入题库抽题，阻挡批量注册与爬虫。</li>
+  <li>注册后要人工审核通过，资料才对别人可见。</li>
+  <li>每日查看次数上限、申请限流、被拒 3 次后不能再申请、拉黑即互相隔离。</li>
+  <li>数据每天加密备份一次，保留 30 天，只有运营者本人能访问。</li>
+</ul>
+
+<h2>六、数据存在哪</h2>
+<p>数据存放在境外的 Cloudflare 服务上（D1 数据库与 Worker）。数据出境前请知悉。我们不会把数据卖给任何人，也不会用于任何与你无关的用途。</p>
+
+<h2>七、变更与联系</h2>
+<p>政策有实质变化时会在站内公告，并更新本页日期。有问题可以用群岛里的「举报」功能，或写信给运营者邮箱（上线前填写）。</p>
+</div></main>
+<footer><div class="wrap">
+  <span class="tr-sig"><span data-trans-flag></span><span class="tr-ver" data-site-version></span></span>
+</div></footer>
+<script src="/version.js?v=20261210a"></script>
+</body></html>

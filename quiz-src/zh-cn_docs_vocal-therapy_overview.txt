@@ -1,0 +1,56 @@
+嗓音训练综述 - MtF.wiki 
+ ⚠️ 浏览器版本过旧 / Browser Version Too Old
+您的浏览器版本过旧，可能无法正常显示本网站。请使用更新版本的浏览器或操作系统。
+Your browser is outdated and may not display this website correctly. Please use a newer version of your browser or operating system.
+
+ 综述
+
+在医学上 嗓音女性化训练 属于 言语治疗 的范畴
+
+英文维基 Transgender voice therapy 对此有专门的介绍
+
+手术
+
+在系统的 嗓音女性化训练 完成之后，如果希望 进一步提升音高，此时可咨询具有丰富 嗓音女性化手术 经验的嗓音外科医师是否适合手术。
+
+但是 嗓音女性化手术 结束后仍然需要 嗓音训练 作为补充。（调整发音、气质、等）
+
+如果已完成 嗓音女性化手术，请注意 全身麻醉手术 涉及 气管插管 请务必术前与 麻醉科医师 确认风险，例如：SRS
+
+软件
+
+软件并不能 指导训练 而只是帮助您监控相关的 指征（音高）
+
+Web
+
+Voice Tools (Alpha)
+
+Android 平台
+
+Voice Tools
+
+Vocal Pitch Monitor
+
+iOS 平台
+
+Voice Tools
+
+Vocal Pitch Monitor
+
+Singscope
+
+Windows / macOS / Linux
+
+Friture
+
+Praat
+
+ 在 GitHub 上编辑最近更新于2024年8月16日
+
+提问箱需要运行 JavaScript 以加载。
+Suggestion Box requires JavaScript to load.
+
+ 导航
+ MtF.wiki 的内容仅供参考，可能存在过时或不准确的信息，请谨慎甄别。
+
+免责声明关闭

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+
+<script>try{var P=localStorage.getItem('tr-theme')||'paper';if(P==='auto')P=matchMedia('(prefers-color-scheme: dark)').matches?'github-dark':'github-light';document.documentElement.setAttribute('data-color-theme',P);document.documentElement.setAttribute('data-color-theme-pref',localStorage.getItem('tr-theme')||'paper');document.documentElement.setAttribute('data-skin',localStorage.getItem('tr-skin')||'paper');try{var B=JSON.parse(localStorage.getItem('tr-bg')||'null');if(B&&B.src){var U=String(B.src).replace(/"/g,'%22');document.documentElement.setAttribute('data-bg','on');document.documentElement.style.setProperty('--tr-bg-img','url("'+U+'")');document.documentElement.style.setProperty('--tr-bg-dim',String(typeof B.dim==='number'?B.dim:.2));document.documentElement.style.setProperty('--tr-bg-posy',B.posy==='top'||B.posy==='bottom'?B.posy:'center');if(B.text==='bold'||B.text==='glow')document.documentElement.setAttribute('data-bg-text',B.text)}}catch(e2){}}catch(e){}</script><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">
+<title>纪念墙 · MTF群岛</title><link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/skin.css?v=20261208k">
+<script src="/theme.js?v=20261208k" defer></script>
+<script src="/liquid-glass.js" defer></script>
+<style>
+  .mem-hero { border-bottom: 1px solid var(--line); padding: 34px 0 26px; margin-bottom: 26px; }
+  .mem-hero h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: 2px; }
+  .mem-hero .sub { color: var(--soft); font-size: 14px; max-width: 640px; margin: 0; }
+  .mem-hero .candle { color: var(--accent); }
+  .mem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .mem-card { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--tag-ink); border-radius: 4px; padding: 18px 20px 16px; }
+  .mem-top { display: flex; gap: 14px; align-items: flex-start; }
+  .mem-av { width: 84px; height: 84px; flex: none; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); display: flex; align-items: center; justify-content: center; cursor: zoom-in; }
+  .mem-av.no { cursor: default; }
+  .mem-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mem-av .ini { font-family: "Songti SC", "SimSun", serif; font-size: 34px; color: var(--tag-ink); }
+  .mem-body { flex: 1; min-width: 0; }
+  .mem-card .nm { font-family: "Songti SC", "SimSun", serif; font-size: 19px; font-weight: 700; letter-spacing: 1px; }
+  .mem-card .yrs { color: var(--accent); font-size: 13px; margin-left: 10px; font-variant-numeric: tabular-nums; }
+  .mem-card .ct { color: var(--soft); font-size: 12px; margin-top: 2px; }
+  .mem-card .nt { margin: 10px 0 0; font-size: 14px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+  #memview { position: fixed; inset: 0; background: rgba(22, 17, 19, .88); display: none; align-items: center; justify-content: center; z-index: 999; cursor: zoom-out; padding: 36px; }
+  #memview.on { display: flex; }
+  #memview img { max-width: 100%; max-height: 100%; border-radius: 6px; box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
+  .mem-empty { padding: 60px 0; text-align: center; color: var(--soft); }
+  .mem-foot { margin-top: 34px; color: var(--soft); font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="logo" href="/"><img class="logo-mark" src="/logo.png" alt="" width="27" height="27" decoding="async">MTF群岛</a>
+  <nav><a href="/">群岛</a><a href="/rules.html">站规</a><a href="/privacy.html">隐私政策</a></nav>
+</div></header>
+<main><div class="wrap">
+  <section class="mem-hero">
+    <h1>纪念墙</h1>
+    <p class="sub"><span class="candle">✦</span> 每年 11 月 20 日是跨性别纪念日。这里留给那些已经离开的人：记得她们的名字、她们活过的年份、她们待过的城市，以及一句想说的话。愿她们安息。</p>
+  </section>
+  <section class="mem-grid" id="grid"><div class="mem-empty">正在点亮蜡烛…</div></section>
+  <p class="mem-foot">想补充名字或改正信息？在站内私信管理员，或通过联系方式页找我们。</p>
+</div></main>
+<div id="memview" role="dialog" aria-label="查看照片"><img alt=""></div>
+<script>
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+(async () => {
+  const grid = document.getElementById('grid');
+  try {
+    const r = await fetch('/api/memorials');
+    const d = await r.json();
+    const items = d.items || [];
+    if (!items.length) { grid.innerHTML = '<div class="mem-empty">还没有录入纪念信息。</div>'; return; }
+    grid.innerHTML = items.map(it => `
+      <article class="mem-card">
+        <div class="mem-top">
+          <div class="mem-av${it.photoUrl ? '' : ' no'}" ${it.photoUrl ? `data-src="${esc(it.photoUrl)}"` : ''}>
+            ${it.photoUrl ? `<img src="${esc(it.photoUrl)}" alt="${esc(it.name)} 的照片" loading="lazy">` : `<span class="ini">${esc((it.name || '✦').slice(0, 1))}</span>`}
+          </div>
+          <div class="mem-body">
+            <div><span class="nm">${esc(it.name)}</span><span class="yrs">${esc(it.years || '—')}</span></div>
+            ${it.city ? `<div class="ct">${esc(it.city)}</div>` : ''}
+            ${it.note ? `<p class="nt">${esc(it.note)}</p>` : ''}
+          </div>
+        </div>
+      </article>`).join('');
+    const view = document.getElementById('memview');
+    grid.querySelectorAll('.mem-av[data-src]').forEach(el => el.onclick = () => {
+      view.querySelector('img').src = el.dataset.src;
+      view.classList.add('on');
+    });
+    view.onclick = () => { view.classList.remove('on'); view.querySelector('img').removeAttribute('src'); };
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') view.click(); });
+  } catch (e) {
+    grid.innerHTML = '<div class="mem-empty">加载失败，请稍后再试。</div>';
+  }
+})();
+</script>
+<footer><div class="wrap">
+  <span class="tr-sig"><span data-trans-flag></span><span class="tr-ver" data-site-version></span></span>
+</div></footer>
+<script src="/version.js?v=20261210a"></script>
+</body></html>

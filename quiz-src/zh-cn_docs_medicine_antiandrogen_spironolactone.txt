@@ -1,0 +1,111 @@
+螺内酯片 - MtF.wiki 
+ ⚠️ 浏览器版本过旧 / Browser Version Too Old
+您的浏览器版本过旧，可能无法正常显示本网站。请使用更新版本的浏览器或操作系统。
+Your browser is outdated and may not display this website correctly. Please use a newer version of your browser or operating system.
+
+ 用药安全提示
+
+请仔细阅读说明书并在医师指导下使用药物。
+
+螺内酯（Spironolactone；Antisterone；安体舒通）是保钾利尿药和醛固酮的特异性拮抗剂，用于治疗心衰、低钾血症和高血压等1。但是，它也会阻断雄激素受体，从而具有抗雄激素特性；不过螺内酯本身不会使睾酮降低，其阻断效力较弱，需服用较大剂量方可充分起效2 3。
+
+一般对 MtF 而言，和非注射途径的中等剂量雌二醇并用时，睾酮会有大幅下降，但仍高于女性正常范围；顺性别女性用于治疗雄激素相关症状时通常需要 50～200 mg/天，而 MtF 可能需要更高剂量（如 100～300 mg/天，乃至 400 mg/天）方可阻断剩余的雄激素
+2 4，但随之而来的尿频、高血钾等副作用可能会更严重。
+
+基本信息
+
+一种常见的国产螺内酯片
+
+药品名称：螺内酯片
+
+英文名称：Spironolactone Tablets
+
+说明书
+
+注意事项
+
+禁忌症 高钾血症患者切勿服用！1
+
+用药前及监测：开始服药前血钾应低于 5.0 mmol/L 且肾功能正常；用药期间需定期监测血钾、血肌酐与尿酸水平2 1；
+
+肝功能不全慎用：肝功能不全（尤其是肝硬化）患者慎用，药物可能因引起电解质紊乱而诱发肝性脑病（昏迷）1；
+
+合并用药慎用：服用含锂药物（如碳酸锂）者慎用，螺内酯会降低锂排泄，需定期监测血锂浓度1；
+
+饮食限制：避免过多摄入高钾食物（如香蕉、紫菜、海带）及低钠富钾代用盐2 1；
+
+用药禁忌：不得同时服用其它保钾利尿药（如依普利酮、阿米洛利、氨苯蝶啶）或补钾制剂（如氯化钾、枸橼酸钾、门冬氨酸钾）2 1；
+
+水分摄入：服药期间应保持充足的水分摄入，避免血容量不足或脱水。
+
+使用方式与用量2 4
+
+口服。每天 100–400 mg。分多次服用。（部分包装有令人不适的苦味）
+
+副作用2 5 1
+
+ 注意
+
+此处仅列出部分较明显的副作用，详情参见说明书。
+
+高钾血症：螺内酯最严重的副作用，可导致住院甚至死亡。
+
+有以下风险因素者应慎用螺内酯：高年龄（超 45 岁）、肾功能不全、与其它利钾药物合用、钾补剂的服用等。必要时应监测血钾。
+
+尿频
+
+血压、血容积过低
+
+低钠血症
+
+慎重与可能影响血钠的药物并用（例如三环类、SSRI 类抗抑郁药）。必要时应监测血钠。
+
+头晕
+
+疲倦、困乏
+
+干皮、皮疹
+
+运动失调
+
+皮质醇水平升高
+
+胃肠道反应，包括恶心、呕吐、腹泻、胃痉挛、胃炎等
+
+超敏反应
+
+成分信息
+
+有效成分：螺内酯（Spironolactone）
+
+化学名称：17β-羟基-3-氧代-7α-(乙酰硫基)-17α-孕甾-4-烯-21-羧酸 γ-内酯
+
+分子式：C24H32O4S
+
+分子量：416.57
+
+CAS：52-01-7
+
+化学结构式：
+
+注释
+
+Pfizer Labs. Full Prescribing Information: Aldactone (spironolactone) [EB/OL]. Drugs@FDA, 2022. 中译本：《螺内酯（Aldactone）处方说明书》 ↩ ↩2 ↩3 ↩4 ↩5 ↩6 ↩7 ↩8
+
+Aly. An Introduction to Hormone Therapy for Transfeminine People [EB/OL]. Transfeminine Science, 2018. 中译本：《女性倾向跨性别者的激素治疗简介》 ↩ ↩2 ↩3 ↩4 ↩5 ↩6 ↩7
+
+Aly. A Review of Studies on Spironolactone and Testosterone Suppression in Cisgender Men, Cisgender Women, and Transfeminine People [EB/OL]. Transfeminine Science, 2018. 中译本：《对有关使用螺内酯的顺性别男性、顺性别女性和女性倾向跨性别者及其睾酮水平的一系列研究的评述》 ↩
+
+Standards of Care for the Health of Transgender and Gender Diverse People, Version 8. [DOI: https://doi.org/10.1080/26895269.2022.2100644] ↩ ↩2
+
+维基百科：螺内酯的副作用（英文） ↩
+
+ 在 GitHub 上编辑最近更新于2026年9月22日
+
+提问箱需要运行 JavaScript 以加载。
+Suggestion Box requires JavaScript to load.
+
+ 导航
+ MtF.wiki 的内容仅供参考，可能存在过时或不准确的信息，请谨慎甄别。
+
+免责声明关闭

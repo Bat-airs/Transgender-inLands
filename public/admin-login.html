@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+
+<script>try{var P=localStorage.getItem('tr-theme')||'paper';if(P==='auto')P=matchMedia('(prefers-color-scheme: dark)').matches?'github-dark':'github-light';document.documentElement.setAttribute('data-color-theme',P);document.documentElement.setAttribute('data-color-theme-pref',localStorage.getItem('tr-theme')||'paper');document.documentElement.setAttribute('data-skin',localStorage.getItem('tr-skin')||'paper');try{var B=JSON.parse(localStorage.getItem('tr-bg')||'null');if(B&&B.src){var U=String(B.src).replace(/"/g,'%22');document.documentElement.setAttribute('data-bg','on');document.documentElement.style.setProperty('--tr-bg-img','url("'+U+'")');document.documentElement.style.setProperty('--tr-bg-dim',String(typeof B.dim==='number'?B.dim:.2));document.documentElement.style.setProperty('--tr-bg-posy',B.posy==='top'||B.posy==='bottom'?B.posy:'center');if(B.text==='bold'||B.text==='glow')document.documentElement.setAttribute('data-bg-text',B.text)}}catch(e2){}}catch(e){}</script><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>管理后台 · 登录</title>
+<link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/skin.css?v=20261208k">
+<script src="/theme.js?v=20261208k" defer></script>
+<script src="/liquid-glass.js" defer></script>
+<style>
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px 16px; }
+  .login-card { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 28px 28px 26px; }
+  .login-card h1 { font-size: 22px; margin: 0 0 6px; }
+  .login-card .sub { color: var(--soft); font-size: 14px; margin: 0 0 4px; }
+  .login-card label:first-of-type { margin-top: 18px; }
+  .login-card button.btn { width: 100%; margin-top: 20px; padding: 8px 14px; font-size: 15px; }
+  .login-card .check { margin: 14px 0 0; }
+  .login-foot { text-align: center; font-size: 13px; color: var(--soft); margin-top: 16px; }
+  .login-foot a { color: var(--soft); }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+  .brand .dot { width: 9px; height: 9px; background: #c98ba0; border-radius: 50%; box-shadow: 13px 0 0 #7fa9c4; margin-right: 22px; }
+  .brand b { font-family: "Songti SC", "SimSun", serif; font-size: 17px; letter-spacing: .5px; }
+  .tip { background: var(--surface-2); border-left: 3px solid var(--blue); padding: 9px 12px; font-size: 13px; color: var(--notice-ink); margin: 0 0 16px; line-height: 1.6; }
+</style></head>
+<body>
+<main><div>
+  <div class="login-card">
+    <div class="brand"><span class="dot"></span><b>MTF群岛 · 后台</b></div>
+    <div id="card"><p class="sub">正在检查登录状态…</p></div>
+  </div>
+  <div class="login-foot"><a href="/">← 回首页</a></div>
+</div></main>
+<script>
+const $card = document.getElementById('card');
+const qs = new URLSearchParams(location.search);
+const nextRaw = qs.get('next') || '/admin';
+const NEXT = nextRaw.startsWith('/admin') ? nextRaw : '/admin';   // 只允许回后台，防开放跳转
+
+function formHtml({ setup, tokenRequired }) {
+  return `
+    <h1>${setup ? '创建管理员账号' : '管理后台'}</h1>
+    <p class="sub">${setup
+      ? '这台站还没开过后台，先建一个管理员账号。这个账号和站内用户完全分开。'
+      : '用后台账号登录。和站内用户账号不通用。'}</p>
+    ${setup ? `<div class="tip">第一个管理员创建后，登录页就不再显示这个表单。之后再加管理员在后台「账号」页操作。</div>` : ''}
+    <form id="f" autocomplete="on">
+      <label for="u">用户名</label>
+      <input type="text" id="u" autocomplete="username" maxlength="32" required>
+      <label for="p">密码</label>
+      <input type="password" id="p" autocomplete="${setup ? 'new-password' : 'current-password'}" maxlength="200" required>
+      ${setup ? `
+        <label for="p2">再输一次密码</label>
+        <input type="password" id="p2" autocomplete="new-password" maxlength="200" required>
+        ${tokenRequired ? `
+          <label for="tk">初始化口令</label>
+          <input type="password" id="tk" autocomplete="off" placeholder="服务端 ADMIN_SETUP_TOKEN">
+        ` : ''}
+      ` : `
+        <div class="check"><input type="checkbox" id="rm"><span>7 天内记住我（不勾 = 12 小时）</span></div>
+      `}
+      <div class="err" id="e"></div>
+      <button class="btn" type="submit">${setup ? '创建并进入后台' : '登录'}</button>
+    </form>`;
+}
+
+async function boot() {
+  let d = {};
+  try {
+    d = await (await fetch('/admin/api/auth/me')).json();
+  } catch {
+    $card.innerHTML = '<p class="err">连不上服务器，刷新再试。</p>';
+    return;
+  }
+  if (d.admin) { location.replace(NEXT); return; }
+  const setup = !!d.needsSetup;
+  $card.innerHTML = formHtml({ setup, tokenRequired: !!d.setupTokenRequired });
+  const f = document.getElementById('f');
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const btn = f.querySelector('button');
+    const errEl = document.getElementById('e');
+    errEl.textContent = '';
+    const body = { username: document.getElementById('u').value.trim(), password: document.getElementById('p').value };
+    if (setup) {
+      body.confirm = document.getElementById('p2').value;
+      if (document.getElementById('tk')) body.token = document.getElementById('tk').value;
+    } else {
+      body.remember = document.getElementById('rm').checked;
+    }
+    btn.disabled = true;
+    try {
+      const r = await fetch('/admin/api/auth/' + (setup ? 'setup' : 'login'), {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const d2 = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d2.error || ('登录失败 ' + r.status));
+      location.replace(NEXT);
+    } catch (err) {
+      errEl.textContent = err.message;
+      btn.disabled = false;
+    }
+  };
+  document.getElementById('u').focus();
+}
+boot();
+</script>
+<footer><div class="wrap">
+  <span class="tr-sig"><span data-trans-flag></span><span class="tr-ver" data-site-version></span></span>
+</div></footer>
+<script src="/version.js?v=20261210a"></script>
+</body></html>

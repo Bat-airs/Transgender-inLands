@@ -1,0 +1,18 @@
+-- 入站答题新增「二次元」方向：把 src/quiz.js 里的 anime-* 题补进已有题库。
+-- 只插不覆盖（INSERT OR IGNORE）：后台改过的同 id 题保持原样；全新库由播种逻辑直接导入。
+--   npx wrangler d1 execute transgender-inlands --local  --file=migrations/017_anime_quiz.sql
+--   npx wrangler d1 execute transgender-inlands --remote --file=migrations/017_anime_quiz.sql
+
+INSERT OR IGNORE INTO quiz_questions (id,cat,q,opts,a,type,answer,why,src_name,src_url,status,created_by,updated_by,created_at,updated_at) VALUES
+('anime-1','anime','《放浪男孩》里，二鸟修一的性别认同是？','["想成为男孩的女孩","想成为女孩的男孩","性别认同是男性","无性恋"]',1,'single','[1]','修一出生时被指定为男性，但一直想成为女孩子；他和想成为男孩的高槻佳乃互为镜像，是这部作品的核心。','放浪男孩','https://zh.wikipedia.org/zh-cn/放浪男孩','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-2','anime','《放浪男孩》的高槻佳乃，最准确的描述是？','["想成为男生的女孩","想成为女生的男孩","跨性别女性","顺性别女生"]',0,'single','[0]','佳乃出生时被指定为女性，却一直想成为男生，和修一正好相反。','放浪男孩','https://zh.wikipedia.org/zh-cn/放浪男孩','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-3','anime','《放浪男孩》的作者是？','["志村贵子","吉田秋生","羽海野千花","入间人间"]',0,'single','[0]','志村贵子 2002 年起连载的漫画，2007 年动画化；她的作品常写性别与性的边界。','放浪男孩','https://zh.wikipedia.org/zh-cn/放浪男孩','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-4','anime','《世界计划 缤纷舞台！》里，晓山瑞希的官方角色资料把性别写成？','["女性","男性","「？」","未填写"]',2,'single','[2]','官方一直没给明确答案，剧情也留着空间；英文社区多按跨女解读，国服社区长期流行「糖男论」。','晓山瑞希','https://zh.moegirl.org.cn/晓山瑞希','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-5','anime','晓山瑞希属于哪个组合？','["Leo/need","MORE MORE JUMP!","Vivid BAD SQUAD","25 时，Nightcord de."]',3,'single','[3]','瑞希是「25 时，Nightcord de.」的成员，负责插画/动画相关的工作。','晓山瑞希','https://zh.moegirl.org.cn/晓山瑞希','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-6','anime','《别当欧尼酱了！》里，绪山真寻变成女孩的直接原因是？','["天生就是女孩","妹妹绪山美波里开发的药","魔法少女的诅咒","性别重置手术"]',1,'single','[1]','真寻的妹妹美波里是天才科学家，用自己开发的药把哥哥变成了女孩子。','绪山真寻','https://zh.moegirl.org.cn/绪山真寻','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-7','anime','绪山真寻的妹妹叫什么？','["绪山美波里","绪山真寻","高槻佳乃","木下秀吉"]',0,'single','[0]','妹妹绪山美波里（みはり）是让他变成女孩的「元凶」，也是全剧的吐槽担当。','绪山真寻','https://zh.moegirl.org.cn/绪山真寻','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-8','anime','《笨蛋、测验、召唤兽》里，木下秀吉的官方性别设定是？','["男性","女性","「秀吉的性别就是秀吉」","跨性别女性"]',2,'single','[2]','作品里把秀吉的性别单列成「秀吉」，是个被玩了很多年的梗；官方设定上他仍是男性。','木下秀吉','https://zh.moegirl.org.cn/木下秀吉','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-9','anime','《Fate/Apocrypha》的阿斯托尔福，性别认同是？','["跨性别女性","男性（女装）","性别不明","无性"]',1,'single','[1]','阿斯托尔福是男性，只是外形和打扮偏女性；「伪娘」系角色的典型，不等于跨女。','阿斯托尔福','https://zh.moegirl.org.cn/阿斯托尔福','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-10','anime','「伪娘」和「跨女」最关键的区别是？','["穿不穿裙子","声音高低","性别认同：伪娘认同男性，跨女认同女性","年龄大小"]',2,'single','[2]','伪娘是性别表达层面的角色类型/梗，跨女是性别认同；把两者混为一谈会抹掉跨女的经验。','晓山瑞希','https://zh.moegirl.org.cn/晓山瑞希','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-11','anime','《Blend S》里，神崎日照在咖啡店打工时穿的是？','["男装","女仆装","校服","玩偶服"]',1,'single','[1]','日照是男性，为了「可爱」穿女仆装打工，是作品里的招牌伪娘角色。','神崎日照','https://zh.moegirl.org.cn/神崎日照','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000),
+('anime-12','anime','《少女爱上姐姐》的宫小路瑞穗属于哪类角色？','["跨性别女性","女装男子（伪娘）","跨性别男性","无性恋"]',1,'single','[1]','瑞穗是男性，因故转入女子学园并穿女装上学；属于「伪娘」谱系，不是跨女。','宫小路瑞穗','https://zh.moegirl.org.cn/宫小路瑞穗','active','migration','migration',strftime('%s','now')*1000,strftime('%s','now')*1000);

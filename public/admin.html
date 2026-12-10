@@ -1,0 +1,2407 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<script>try{var P=localStorage.getItem('tr-theme')||'paper';if(P==='auto')P=matchMedia('(prefers-color-scheme: dark)').matches?'github-dark':'github-light';document.documentElement.setAttribute('data-color-theme',P);document.documentElement.setAttribute('data-color-theme-pref',localStorage.getItem('tr-theme')||'paper');document.documentElement.setAttribute('data-skin',localStorage.getItem('tr-skin')||'paper');try{var B=JSON.parse(localStorage.getItem('tr-bg')||'null');if(B&&B.src){var U=String(B.src).replace(/"/g,'%22');document.documentElement.setAttribute('data-bg','on');document.documentElement.style.setProperty('--tr-bg-img','url("'+U+'")');document.documentElement.style.setProperty('--tr-bg-dim',String(typeof B.dim==='number'?B.dim:.2));document.documentElement.style.setProperty('--tr-bg-posy',B.posy==='top'||B.posy==='bottom'?B.posy:'center');if(B.text==='bold'||B.text==='glow')document.documentElement.setAttribute('data-bg-text',B.text)}}catch(e2){}}catch(e){}</script><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>管理后台</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/skin.css?v=20261208k">
+<script src="/theme.js?v=20261208k" defer></script>
+<script src="/liquid-glass.js" defer></script>
+<script src="/version.js?v=20261210a" defer></script></head>
+<body>
+<header class="top"><div class="wrap"><a class="logo" href="/"><img class="logo-mark" src="/logo.png" alt="" width="27" height="27" decoding="async">后台</a><div class="admin-who" id="who"></div></div></header><main><div class="wrap admin-layout"><aside class="admin-side">
+  <div class="navq-wrap"><input id="navq" type="search" placeholder="筛选菜单" autocomplete="off" aria-label="筛选菜单"></div>
+  <nav id="tabs"></nav>
+</aside><div id="app">加载中…</div></div></main>
+<dialog id="dlg"></dialog>
+<script src="/rich.js"></script>
+<script src="/md.js"></script>
+<script src="/ui-dialog.js"></script>
+<style>
+  .utable{width:100%;border-collapse:collapse;font-size:14px}
+  .utable th{text-align:left;font-weight:500;color:var(--soft);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+  .utable td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .utable tr:hover td{background:var(--surface-2)}
+  .utable td:nth-child(2),.utable th:nth-child(2),.utable td:nth-child(5),.utable th:nth-child(5){white-space:nowrap}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:14px;margin:10px 0}
+  .kv b{color:var(--soft);font-weight:500}
+  .mini{font-size:12px;color:var(--soft)}
+  /* 等级徽章：0/1 用强调色（能管账号），2/3 用中性色（日常运营），用户档灰掉 */
+  .lvl{display:inline-block;font-size:12px;line-height:1.6;padding:0 7px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--soft);white-space:nowrap;vertical-align:middle}
+  .lvl.lv0{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .lvl.lv1{background:var(--accent-weak);border-color:var(--accent);color:var(--accent);font-weight:600}
+  .lvl.lv2{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+  .lvl.lv3{background:var(--code-bg);color:var(--soft)}
+  .lvl.lv10{opacity:.65}
+  .lvsel{font-size:13px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+  .switches{display:flex;gap:22px;flex-wrap:wrap;margin:14px 0}
+  .switches label{display:flex;gap:8px;align-items:center;margin:0;font-size:14px}
+  .switches input{width:auto}
+  .home-editor{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  @media(max-width:900px){.home-editor{grid-template-columns:1fr}}
+  .home-edit textarea{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:13px;line-height:1.6}
+  .hbtns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .home-preview{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:14px;min-height:320px;max-height:70vh;overflow:auto}
+  .home-preview .home-md{border:none;padding:0;margin:0}
+  .posts-admin{display:flex;flex-direction:column;gap:10px}
+  .postadm{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
+  .postadm-body{white-space:pre-wrap;word-break:break-word;margin:4px 0 8px}
+  /* 运维页：错误正文用等宽，堆栈单独一块可折叠 */
+  .err-msg{font-family:ui-monospace,Consolas,monospace;color:var(--bad)}
+  .err-stack{background:var(--bg2,rgba(127,127,127,.12));padding:8px 10px;border-radius:8px;font-size:12px;overflow-x:auto;margin:6px 0}
+  /* 表格在窄屏可以横向滚，但不许把整页顶出去（运维页的说明列文字长） */
+  .utable-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+  .pill.kind-optional{background:var(--code-bg);color:var(--soft)}
+  .pill.kind-required{background:var(--warn-bg);color:var(--warn);font-weight:600}
+  .pill.kind-fixed{background:var(--accent-weak);color:var(--accent);font-weight:600}
+  .admin-who{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--soft);margin-left:auto}
+  /* 概览页底部的运行信息块。匾额式：左边一条旗色竖线，和终端里的气质一致 */
+  .runbox{margin-top:26px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;
+    background:var(--surface);padding:12px 14px}
+  .runhead{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:15px}
+  .runhead .mini{margin-left:auto}
+  .runkv{grid-template-columns:86px 1fr;margin:6px 0}
+  .runkv code{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .admin-who b{font-weight:600;color:var(--ink)}
+  .admin-layout{display:grid;grid-template-columns:214px minmax(0,1fr);gap:30px;align-items:start}
+  .admin-side{position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto;padding:2px 14px 8px 0;border-right:1px solid var(--line)}
+  .navq-wrap{margin:0 0 10px}
+  .navq-wrap input{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+  .navq-wrap input:focus{outline:0;border-color:var(--accent)}
+  .admin-side nav{display:block;margin:0;font-size:14px}
+  .nlink{display:block;padding:5px 10px;border-radius:6px;color:var(--soft);text-decoration:none;line-height:1.5;transition:color .15s, background-color .15s}
+  .nlink:hover{color:var(--ink);background:var(--surface-2);text-decoration:none}
+  .nlink.on{color:var(--ink);background:var(--surface-2);font-weight:600;box-shadow:inset 2px 0 0 var(--accent)}
+  .nlink.top{font-weight:600;color:var(--ink);margin-bottom:6px}
+  .ngrp{margin:2px 0 6px}
+  .ngrp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:6px 10px 4px;font-size:12px;letter-spacing:.06em;color:var(--soft);user-select:none}
+  .ngrp>summary::-webkit-details-marker{display:none}
+  .ngrp>summary .caret{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform .15s;opacity:.6;margin-right:2px}
+  .ngrp[open]>summary .caret{transform:rotate(-135deg)}
+  /* 分组开合：和前台 nav.side 同款，Chrome 131+ 有过渡，旧浏览器瞬时开合 */
+  .ngrp{interpolate-size:allow-keywords;overflow:hidden}
+  .ngrp::details-content{block-size:0;overflow:hidden;transition-behavior:allow-discrete;transition-property:block-size,content-visibility;transition-duration:.2s;transition-timing-function:cubic-bezier(0,0,.2,1)}
+  .ngrp[open]::details-content{block-size:auto}
+  @media(max-width:860px){.admin-layout{grid-template-columns:minmax(0,1fr);gap:14px}.admin-side{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line);padding:0 0 12px}}
+  /* 后台页整体左移：导航贴左，顶栏同步收紧 */
+  header.top .wrap,main .wrap.admin-layout{padding-left:clamp(8px,1.1vw,16px);padding-right:clamp(8px,1.1vw,16px)}
+  .crisis-list{display:flex;flex-direction:column;gap:10px}
+  .crisis-item{border:1px solid var(--bad);border-radius:10px;padding:10px 12px;background:var(--surface)}
+  .crisis-item.handled{border-color:var(--line);opacity:.75}
+  .crisis-body{white-space:pre-wrap;word-break:break-word;margin:6px 0 8px;line-height:1.7}
+  .crisis-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .crisis-acts input{flex:1;min-width:200px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
+  /* 审核中心的批量操作条 */
+  .rvbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;margin:10px 0;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+  .rvbar label.inl{display:flex;align-items:center;gap:6px;margin:0;font-size:13px}
+  .rvbar input[type=checkbox]{width:auto}
+  .rvsp{flex:1}
+
+  /* ---------- 后台终端 ---------- */
+  .term{display:flex;flex-direction:column;height:calc(100vh - 190px);min-height:340px;border:1px solid var(--line);border-radius:12px;background:var(--code-bg);overflow:hidden}
+  .term-bar{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--surface-2);font-size:12px;color:var(--soft);flex:0 0 auto}
+  .term-bar b{color:var(--ink);font-weight:600}
+  .term-bar .sp{flex:1}
+  .term-dot{width:8px;height:8px;border-radius:999px;background:var(--ok);flex:0 0 auto}
+  .term-dot.off{background:var(--soft);opacity:.5}
+  .term-out{flex:1;overflow:auto;padding:10px 12px;font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+  .term-out .tl{display:block}
+  .tl.echo{color:var(--ink)}
+  .tl.echo::before{content:'❯ ';color:var(--accent)}
+  .tl.head{color:var(--accent-text);font-weight:600}
+  .tl.ok{color:var(--ok)}
+  .tl.err{color:var(--bad)}
+  .tl.warn{color:var(--warn)}
+  .tl.dim{color:var(--soft)}
+  .tl.ev{color:var(--blue)}
+  .tl.ev-adm{color:var(--accent-text)}
+  .tl .evt{color:var(--soft)}
+  .term-in{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--surface);flex:0 0 auto}
+  .term-in span.prompt{color:var(--accent);font-family:ui-monospace,Consolas,monospace;font-size:13px}
+  .term-in input{flex:1;border:0;background:transparent;font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:13px;padding:3px 0}
+  .term-in input:focus-visible{outline:0;box-shadow:none;border:0}
+  .term-hint{font-size:12px;color:var(--soft);margin:8px 0 0}
+  .term-hint code{cursor:pointer}
+
+  /* ---------- 后台动效层：与前台同一套节奏 ---------- */
+  .stat{transition:transform .2s cubic-bezier(.22,.61,.36,1), box-shadow .2s, border-color .2s}
+  .stat:hover{transform:translateY(-2px);box-shadow:0 10px 24px var(--shadow, rgba(35,33,29,.10))}
+  #app.view-in > *{animation:card-in .34s cubic-bezier(.22,.61,.36,1) backwards;animation-delay:min(calc(var(--i,0) * 70ms),.9s)}
+  #app.view-in > :is(.stats,.crisis-list,.posts-admin,table){animation:none}
+  :is(.stats,.crisis-list,.posts-admin) > *{animation:card-in .42s cubic-bezier(.22,.61,.36,1) backwards;animation-delay:min(calc(var(--i,0) * 80ms),1.2s)}
+  .utable tbody tr{animation:card-in .3s cubic-bezier(.22,.61,.36,1) backwards;animation-delay:min(calc(var(--i,0) * 60ms),.9s)}
+  @keyframes card-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .btn,button.btn{transition:background-color .18s, color .18s, border-color .18s, filter .18s, transform .14s cubic-bezier(0,0,.2,1), box-shadow .18s}
+  .btn:hover,button.btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px var(--shadow, rgba(35,33,29,.12))}
+  .btn:active,button.btn:active{transform:none;box-shadow:none}
+  .chip,.pill{transition:background-color .18s, color .18s, border-color .18s, transform .14s}
+  .chip:hover{transform:translateY(-1px)}
+  .chip:active{transform:scale(.97)}
+  input,textarea,select{transition:border-color .18s, box-shadow .18s, background-color .18s}
+  input:focus-visible,textarea:focus-visible,select:focus-visible{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-weak)}
+  .utable tbody tr{transition:background-color .15s}
+  dialog{transition:opacity .22s cubic-bezier(.22,.61,.36,1), transform .22s cubic-bezier(.22,.61,.36,1), overlay .22s allow-discrete, display .22s allow-discrete}
+  dialog[open]{opacity:1;transform:none}
+  dialog:not([open]){opacity:0;transform:translateY(6px) scale(.98)}
+  @starting-style{dialog[open]{opacity:0;transform:translateY(10px) scale(.98)}}
+  dialog::backdrop{animation:bd-in .22s cubic-bezier(.22,.61,.36,1) backwards}
+  @keyframes bd-in{from{opacity:0}}
+  details.box{interpolate-size:allow-keywords}
+  details.box::details-content{block-size:0;overflow:hidden;transition-behavior:allow-discrete;transition-property:block-size,content-visibility;transition-duration:.24s;transition-timing-function:cubic-bezier(0,0,.2,1)}
+  details.box[open]::details-content{block-size:auto}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  }
+</style>
+<script>
+const $app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 联系方式类型：常见平台显示中文简称，自定义的名称原样显示
+const CT = { qq: 'QQ', tg: 'TG', wechat: '微信', email: '邮箱', other: '其他' };
+const ctl = t => CT[t] || String(t || '').trim() || '—';
+const ST = { active: '在用', pending: '待审核', off: '已下架', rejected: '已驳回' };
+const R = { scam: '诈骗', harassment: '骚扰', spam: '广告', other: '其他' };
+const UT = { active: '在用', hidden: '隐藏', banned: '封禁', deleted: '已删除' };
+const PT = { active: 'active', hidden: 'pending', banned: 'rejected', deleted: 'off' };
+const GENDER = { mtf: 'MTF', mtx: 'MTX', ftm: 'FTM', ftx: 'FTX', ally_m: '友跨顺男', ally_f: '友跨顺女' };
+const visText = v => (v === 'public' ? '公开' : '隐藏');
+
+const fmt = ts => {
+  if (!ts) return '—';
+  const ms = ts > 1e12 ? ts : ts * 1000;
+  return new Date(ms).toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+};
+
+async function req(path, body) {
+  const r = await fetch('/admin/api' + path, body === undefined ? {} : {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (r.status === 401) {
+    location.replace('/admin/login?next=' + encodeURIComponent(location.pathname + location.hash));
+    throw new Error('需要管理员登录');
+  }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ('请求失败 ' + r.status));
+  return d;
+}
+
+let TAB = (location.hash || '#overview').slice(1);
+
+// 当前登录者的等级与能力，来自 /admin/api/auth/me。boot 前是空壳，
+// renderTabs 会按 CAPS 过滤导航，viewAccount 会按 admin.manage 决定画不画编辑控件。
+// 前端过滤只是「别画用不了的东西」，真正的闸门在 src/admin.js 的 ROUTE_CAPS。
+let ME = { username: '', level: 3, role: '', roleName: '', caps: [] };
+const canDo = cap => ME.caps.includes(cap);
+
+// [key, 标题, 需要的能力]
+const NAV = [
+  ['overview', '概览', 'admin.access'],
+  { title: '审核', items: [['review', '审核中心', 'review.use'], ['homes', '用户主页', 'content.manage']] },
+  { title: '内容', items: [
+    ['home', '主页', 'system.manage'], ['posts', '广场', 'content.manage'],
+    ['crisis', '紧急求助', 'content.manage'], ['memorials', '纪念墙', 'content.manage']] },
+  { title: '用户与秩序', items: [
+    ['users', '用户', 'user.manage'], ['tickets', '工单', 'user.manage'],
+    ['shadow', '影子封禁', 'user.manage'], ['trust', '信誉分', 'user.manage']] },
+  { title: '运营', items: [['quiz', '题库', 'ops.manage'], ['invites', '邀请码', 'ops.manage']] },
+  { title: '系统', items: [['settings', '设置', 'system.manage'], ['audit', '日志', 'system.manage'], ['ops', '运维', 'system.manage'], ['term', '终端', 'admin.access'], ['account', '账号', 'admin.manage']] },
+];
+// 没有账号管理权时整组隐藏
+const navVisible = () => NAV.map(sec => Array.isArray(sec)
+  ? (canDo(sec[2]) ? sec : null)
+  : { ...sec, items: sec.items.filter(([, , cap]) => canDo(cap)) })
+  .filter(sec => sec && (!sec.items || sec.items.length));
+
+const NAVOPEN = 'tr-admin-nav-open';
+function navOpenSet() { try { return new Set(JSON.parse(localStorage.getItem(NAVOPEN) || '[]')); } catch { return new Set(); } }
+function saveNavOpen(s) { try { localStorage.setItem(NAVOPEN, JSON.stringify([...s])); } catch (e) {} }
+const UF = { q: '', status: '', page: 1 };
+let UD = null;             // 正在看的用户 id
+const RF = { status: 'open' };
+const QF = { cat: '', status: '', type: '', q: '', page: 1 };
+const QPER = 20;           // 题库每页条数
+let IP = null;             // 展开使用明细的邀请码
+let AP = 1;                // 日志页码
+let flash = '';
+
+function renderTabs() {
+  const opened = navOpenSet();
+  const link = (k, t, cls) => `<a class="${['nlink', cls, TAB === k ? 'on' : ''].filter(Boolean).join(' ')}" href="#${k}" data-k="${k}">${t}</a>`;
+  document.getElementById('tabs').innerHTML = navVisible().map(sec => {
+    if (Array.isArray(sec)) return link(sec[0], sec[1], 'top');
+    const active = sec.items.some(([k]) => k === TAB);
+    const open = active || opened.has(sec.title);
+    return `<details class="ngrp" data-g="${esc(sec.title)}"${open ? ' open' : ''}>
+      <summary><span>${sec.title}</span><i class="caret"></i></summary>
+      ${sec.items.map(([k, t]) => link(k, t)).join('')}
+    </details>`;
+  }).join('');
+  document.querySelectorAll('#tabs .ngrp').forEach(d => d.addEventListener('toggle', () => {
+    const s = navOpenSet();
+    if (d.open) s.add(d.dataset.g); else s.delete(d.dataset.g);
+    saveNavOpen(s);
+  }));
+  filterNav();
+}
+
+function filterNav() {
+  const q = (document.getElementById('navq')?.value || '').trim().toLowerCase();
+  const hit = a => !q || a.textContent.toLowerCase().includes(q);
+  document.querySelectorAll('#tabs > a.nlink').forEach(a => { a.style.display = hit(a) ? '' : 'none'; });
+  document.querySelectorAll('#tabs .ngrp').forEach(g => {
+    let n = 0;
+    g.querySelectorAll('a.nlink').forEach(a => { const ok = hit(a); a.style.display = ok ? '' : 'none'; if (ok) n++; });
+    g.style.display = n ? '' : 'none';
+    if (q) g.open = true;
+  });
+}
+function setFlash(msg) { flash = msg ? `<div class="callout good">${esc(msg)}</div>` : ''; }
+
+function pager(page, pages, fn) {
+  if (pages <= 1) return '';
+  return `<div class="pager"><button class="btn ghost small" ${page <= 1 ? 'disabled' : ''} data-pg="${page - 1}">上一页</button>
+    <span class="mini">第 ${page} / ${pages} 页</span>
+    <button class="btn ghost small" ${page >= pages ? 'disabled' : ''} data-pg="${page + 1}">下一页</button></div>`;
+}
+function bindPager(fn) {
+  $app.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => fn(Number(b.dataset.pg)));
+}
+
+/* ---------------- 概览 ---------------- */
+async function viewOverview() {
+  const d = await req('/overview');
+  // 运行信息读不到不该让整页崩：概览是每天第一眼看的页，宁可少一块
+  let rt = null;
+  try { rt = await req('/runtime'); } catch (e) { rt = null; }
+  const on = b => (b ? '开' : '关');
+  const site = d.site.registrationOpen
+    ? (d.site.inviteRequired ? '开放注册（需邀请码）' : '开放注册（无需邀请码）')
+    : '已关闭注册（老用户仍可登录）';
+  $app.innerHTML = `
+    <h1>概览</h1>
+    ${flash}
+    ${d.crisis ? `<div class="callout bad">有 <b>${d.crisis}</b> 条紧急求助待处理。<a href="#crisis">马上看</a></div>` : ''}
+    ${d.errors ? `<div class="callout bad">有 <b>${d.errors}</b> 条错误记录（累计触发 ${d.errorHits || 0} 次）。<a href="#ops">看运维</a></div>` : ''}
+    <div class="stats">
+      <div class="stat"><b>${d.users.total}</b><span>注册用户</span></div>
+      <div class="stat"><b>${d.users.pending}</b><span>待审核资料</span></div>
+      <div class="stat"><b>${d.reports}</b><span>未处理举报</span></div>
+      <div class="stat"><b>${d.crisis}</b><span>待处理求助</span></div>
+      <div class="stat"><b>${d.tickets || 0}</b><span>进行中工单</span></div>
+      <div class="stat"><b>${d.quiz.active}</b><span>题库在用</span></div>
+      <div class="stat"><b>${d.quiz.pending}</b><span>题目待审核</span></div>
+      <div class="stat"><b>${d.invites.usable}</b><span>可用邀请码</span></div>
+      <div class="stat"><b>${d.users.banned}</b><span>封禁账号</span></div>
+    </div>
+    <div class="callout ${d.site.registrationOpen ? 'good' : 'bad'}">站点状态：${site}</div>
+    ${d.site.notice ? `<p class="notice">公告：${esc(d.site.notice)}</p>` : ''}
+    <div class="chips">
+      <a class="chip" href="#queue">资料待审 ${d.users.pending}</a>
+      <a class="chip" href="#reports">待处理举报 ${d.reports}</a>
+      <a class="chip" href="#crisis">紧急求助 ${d.crisis}</a>
+      <a class="chip" href="#tickets">进行中工单 ${d.tickets || 0}</a>
+      <a class="chip" href="#quiz">题目待审 ${d.quiz.pending}</a>
+      <a class="chip" href="#users">全部用户 ${d.users.total}</a>
+    </div>
+    <p class="muted">「用户」页能搜人、看资料、封禁/解封；「设置」页改公告和注册开关；所有改动都记在「日志」里。</p>
+    ${rt ? `<div class="runbox">
+      <div class="runhead"><span data-trans-flag></span><b>${esc(rt.name)} ${esc(rt.version)}</b>
+        <span class="mini">compat ${esc(rt.compat)}</span></div>
+      <div class="kv runkv">
+        <b>运行时</b><span>${esc(rt.runtime)}</span>
+        <b>环境</b><span>${esc(rt.env)}${rt.edge ? ' · 边缘缓存可用' : ''}</span>
+        <b>绑定</b><span>D1 ${on(rt.bindings.DB)} · R2 ${on(rt.bindings.FILES)} · 静态资源 ${on(rt.bindings.ASSETS)}</span>
+        <b>功能</b><span>Turnstile ${on(rt.features.turnstile)} · 跨岛账号 ${on(rt.features.keycloak)} · GitHub ${on(rt.features.github)} · Google ${on(rt.features.google)} · X ${on(rt.features.x)}</span>
+        ${rt.db && !rt.db.error ? `<b>数据库</b><span>用户 ${rt.db.users} · 后台账号 ${rt.db.admins} · 日志 ${rt.db.auditRows} 条</span>` : ''}
+        <b>命令表</b><span>${rt.commands} 条，终端里敲 <code>version</code> 看同一份</span>
+      </div>
+      <p class="mini">服务器时间 ${new Date(rt.time * 1000).toLocaleString('zh-CN', { hour12: false })}</p>
+    </div>` : ''}`;
+  // 运行信息块是这次渲染才插进来的，version.js 的首次 fill() 早跑完了，
+  // 里面的 [data-trans-flag] 还是空的 —— 必须手动补一次，否则旗条是块空白。
+  if (rt && window.TR_VERSION) window.TR_VERSION.refill();
+}
+
+/* ---------------- 用户管理 ---------------- */
+async function viewUsers() {
+  if (UD) return viewUserDetail();
+  const qs = new URLSearchParams();
+  if (UF.q) qs.set('q', UF.q);
+  if (UF.status) qs.set('status', UF.status);
+  qs.set('page', UF.page);
+  const d = await req('/users?' + qs.toString());
+
+  const acts = u => {
+    const b = [];
+    if (u.status === 'banned') b.push(`<button class="btn ghost small" data-u="${u.id}" data-a="unban">解封</button>`);
+    else {
+      if (u.status === 'hidden') b.push(`<button class="btn ghost small" data-u="${u.id}" data-a="unhide">恢复上架</button>`);
+      else b.push(`<button class="btn ghost small" data-u="${u.id}" data-a="hide">隐藏</button>`);
+      b.push(`<button class="btn danger small" data-u="${u.id}" data-a="ban">封禁</button>`);
+    }
+    b.push(`<button class="btn small" data-view="${u.id}">详情</button>`);
+    return b.join(' ');
+  };
+
+  $app.innerHTML = `
+    <h1>用户（${d.total}）</h1>
+    ${flash}
+    <div class="filters">
+      <select id="fst"><option value="">全部状态</option>
+        ${Object.entries(UT).map(([k, v]) => `<option value="${k}" ${UF.status === k ? 'selected' : ''}>${v}（${d.counts[k] || 0}）</option>`).join('')}</select>
+      <input id="fq" placeholder="搜昵称 / 城市 / 邮箱 / 联系方式 / UID" value="${esc(UF.q)}" style="min-width:240px">
+    </div>
+    <table class="utable">
+      <thead><tr><th>昵称 / 邮箱</th><th>城市</th><th>联系方式</th><th>状态</th><th>注册</th><th></th></tr></thead>
+      <tbody>
+      ${d.users.map(u => `<tr>
+        <td><b>${esc(u.nickname || '(未填资料)')}</b><div class="mini">${esc(u.email)}</div></td>
+        <td>${esc(u.city || '—')}</td>
+        <td><span class="mini">${esc(ctl(u.contact_type))}：${esc(u.contact_value || '—')}</span>${u.panic ? ' <span class="pill rejected">已隐藏</span>' : ''}</td>
+        <td><span class="pill ${PT[u.status] || ''}">${UT[u.status] || u.status}</span>${u.status === 'active' ? (u.reviewed ? '' : ' <span class="mini">待审</span>') : ''}</td>
+        <td class="mini">${fmt(u.created_at)}</td>
+        <td style="white-space:nowrap">${acts(u)}</td>
+      </tr>`).join('') || '<tr><td colspan="6" class="muted">没有符合条件的用户。</td></tr>'}
+      </tbody>
+    </table>
+    ${pager(d.page, d.pages, n => { UF.page = n; viewUsers(); })}`;
+
+  $app.querySelector('#fst').onchange = e => { UF.status = e.target.value; UF.page = 1; viewUsers(); };
+  let timer;
+  $app.querySelector('#fq').oninput = e => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      UF.q = e.target.value.trim(); UF.page = 1;
+      const pos = e.target.selectionStart;
+      viewUsers().then(() => { const el = $app.querySelector('#fq'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
+    }, 350);
+  };
+  $app.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { UD = b.dataset.view; viewUsers(); });
+  $app.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.a, id = b.dataset.u;
+    const msg = { ban: '封禁这个账号？会让所有会话立刻失效。', hide: '隐藏这个账号？他会从群岛里消失。', unban: '解封这个账号？恢复后需要重新审核资料。' }[a];
+    if (msg && !(await siteConfirm(msg, { danger: a === 'ban' || a === 'delete' }))) return;
+    try { await req('/user', { id, action: a }); viewUsers(); }
+    catch (e) { siteAlert(e.message); }
+  });
+  bindPager();
+}
+
+async function viewUserDetail() {
+  const d = await req('/user?id=' + encodeURIComponent(UD));
+  const u = d.user;
+  const quiz = d.quiz.map(q => `<div class="mini">${q.scope === 'gate' ? '准入' : '练习'} · ${q.correct}/${q.total} · ${q.passed ? '通过' : '未过'} · ${fmt(q.created_at)}</div>`).join('') || '<div class="mini">还没有答题记录</div>';
+  const reps = d.reports.map(r => `<div class="mini">${R[r.reason] || r.reason} · ${r.status} · ${fmt(r.created_at)}${r.detail ? ' · ' + esc(r.detail) : ''}</div>`).join('') || '<div class="mini">没有被举报过</div>';
+
+  $app.innerHTML = `
+    <p><button class="linkbtn" id="back">← 返回用户列表</button></p>
+    <h1>${esc(u.nickname || '(未填资料)')}</h1>
+    ${flash}
+    <div class="person">
+      <div class="kv">
+        <b>状态</b><span><span class="pill ${PT[u.status] || ''}">${UT[u.status] || u.status}</span> ${u.reviewed ? '已审核' : '未审核'} ${u.panic ? '<span class="pill rejected">联系方式已隐藏</span>' : ''}</span>
+        <b>UID</b><span class="uidnum">${esc(u.uid || '—')}</span>
+        <b>邮箱</b><span>${esc(u.email)}</span>
+        <b>城市</b><span>${esc(u.city || '—')}</span>
+        <b>位置</b><span>${esc(u.region || '—')}${u.district ? ' · ' + esc(u.district) + '（仅匹配）' : ''}</span>
+        <b>性别</b><span>${esc(GENDER[u.gender] || '—')}（${visText(u.gender_vis)}）</span>
+        <b>生日</b><span>${esc(u.birthday || '—')}（${visText(u.birthday_vis)}）</span>
+        <b>HRT 开始</b><span>${esc(u.hrt_start || '—')}（${visText(u.hrt_vis)}）</span>
+        <b>推特</b><span>${u.twitter ? '@' + esc(u.twitter) : '—'}（${visText(u.twitter_vis)}）</span>
+        <b>相册</b><span>${visText(u.album_vis)}${d.images && d.images.length ? ` · ${d.images.filter(i => i.kind === 'album').length} 张` : ''}</span>
+        <b>联系方式</b><span>${esc(ctl(u.contact_type))}：${esc(u.contact_value || '—')}（${u.contact_visibility === 'public' ? '公开' : '申请可见'}）</span>
+        <b>简介</b><span>${esc(u.bio || '—')}</span>
+        <b>注册时间</b><span>${fmt(u.created_at)}</span>
+        <b>最近活跃</b><span>${fmt(u.last_active_at)}</span>
+        <b>知情同意</b><span>${u.consent_at ? fmt(u.consent_at) : '未确认'}</span>
+        <b>邀请码</b><span>${d.invite ? esc(d.invite.code) : '—'}</span>
+        <b>用户 id</b><span class="mini">${esc(u.id)}</span>
+      </div>
+      ${d.images && d.images.length ? `<div class="admin-imgs">${d.images.map(im => `<a href="${im.url}" target="_blank" rel="noopener" class="admin-img"><img src="${im.url}" alt="${esc(im.kind)}"><i>${im.kind === 'avatar' ? '头像' : '相册'}</i></a>`).join('')}</div>` : ''}
+      <div class="foot">
+        ${u.status !== 'banned' ? `<button class="btn" data-a="approve">通过资料</button>
+        <button class="btn ghost" data-a="reject">退回</button>
+        <button class="btn ghost" data-a="${u.panic ? 'show_contact' : 'hide_contact'}">${u.panic ? '恢复联系方式' : '隐藏联系方式'}</button>
+        <button class="btn danger" data-a="ban">封禁</button>` : `<button class="btn" data-a="unban">解封</button>`}
+        ${u.status === 'active' ? `<button class="btn ghost" data-a="hide">隐藏</button>` : ''}
+        ${u.status === 'hidden' ? `<button class="btn ghost" data-a="unhide">恢复上架</button>` : ''}
+        <button class="btn danger" data-a="delete">删除账号</button>
+      </div>
+    </div>
+    <h2>答题记录</h2>${quiz}
+    <h2>被举报记录</h2>${reps}`;
+
+  $app.querySelector('#back').onclick = () => { UD = null; UF.page = 1; viewUsers(); };
+  $app.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.a;
+    const msg = { ban: '封禁这个账号？', delete: '删除这个账号？会从群岛消失，会话立刻失效。', reject: '退回资料？账号回到隐藏状态。' }[a];
+    if (msg && !(await siteConfirm(msg, { danger: a === 'ban' || a === 'delete' }))) return;
+    try { await req('/user', { id: u.id, action: a }); UD = null; viewUsers(); }
+    catch (e) { siteAlert(e.message); }
+  });
+}
+
+/* ---------------- 审核中心 ---------------- */
+// 资料 / 题目 / 分诊 / 举报 收在一个页面，左侧只留一个入口。
+// 前三类支持勾选后批量通过 / 退回（走 /review/batch，带状态守卫、可安全重发）；
+// 举报是「成立 / 驳回」两种裁决，语义不同，只做逐条。
+const RV_TABS = [['profile', '资料'], ['quiz', '题目'], ['triage', '分诊'], ['reports', '举报']];
+let RV = { tab: 'profile', sel: new Set() };
+
+function rvBarText() {
+  return RV.sel.size ? `已选 ${RV.sel.size} 条` : '勾选左边的框可以批量处理';
+}
+
+async function viewReview(tab) {
+  if (tab && RV_TABS.some(t => t[0] === tab) && tab !== RV.tab) { RV.tab = tab; RV.sel.clear(); }
+  const cur = RV.tab;
+  const sum = await req('/review/summary').catch(() => ({}));
+
+  const parts = { profile: await rvProfile(), quiz: await rvQuiz(), triage: await rvTriage(), reports: await rvReports() };
+  const p = parts[cur];
+  const chips = RV_TABS.map(([k, t]) => `<button class="chip ${cur === k ? 'on' : ''}" data-rt="${k}">${t}${sum[k] ? ` <b>${sum[k]}</b>` : ''}</button>`).join('');
+  const batchable = cur !== 'reports';
+
+  $app.innerHTML = `
+    <h1>审核中心</h1>
+    ${flash}
+    <p class="muted">这里收所有要人看的东西。${sum.total ? `现在共 <b>${sum.total}</b> 条待处理。` : '现在没有待处理的。'}</p>
+    <div class="filters">${chips}</div>
+    ${batchable ? `<div class="rvbar">
+      <label class="inl"><input type="checkbox" id="rvall" ${p.items.length && RV.sel.size === p.items.length ? 'checked' : ''}> 全选</label>
+      <span class="mini" id="rvn">${rvBarText()}</span>
+      <span class="rvsp"></span>
+      <button class="btn small" data-bulk="approve">通过所选</button>
+      <button class="btn ghost small" data-bulk="reject">退回所选</button>
+    </div>` : '<p class="mini">举报只有「成立 / 驳回」两种裁决，逐条处理；处理成立会自动扣信誉分并打回该用户资料重审。</p>'}
+    ${p.html}
+    <div class="err" id="rve"></div>`;
+
+  $app.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => viewReview(b.dataset.rt));
+
+  // 勾选
+  const syncBar = () => {
+    const n = document.getElementById('rvn');
+    if (n) n.textContent = rvBarText();
+    const all = document.getElementById('rvall');
+    if (all) all.checked = p.items.length > 0 && RV.sel.size === p.items.length;
+  };
+  $app.querySelectorAll('[data-sel]').forEach(c => c.onchange = () => {
+    if (c.checked) RV.sel.add(c.dataset.sel); else RV.sel.delete(c.dataset.sel);
+    syncBar();
+  });
+  const allBox = $app.querySelector('#rvall');
+  if (allBox) allBox.onchange = () => {
+    RV.sel.clear();
+    if (allBox.checked) p.items.forEach(x => RV.sel.add(x.id));
+    $app.querySelectorAll('[data-sel]').forEach(c => { c.checked = allBox.checked; });
+    syncBar();
+  };
+
+  const bulk = async action => {
+    const ids = [...RV.sel];
+    if (!ids.length) { document.getElementById('rve').textContent = '先勾几条'; return; }
+    const label = { approve: '通过', reject: '退回' }[action];
+    if (!(await siteConfirm(`${label}选中的 ${ids.length} 条？`, { danger: action === 'reject', okText: label }))) return;
+    try {
+      const r = await req('/review/batch', { kind: cur, action, ids });
+      RV.sel.clear();
+      setFlash(`已${label} ${r.done} 条${r.missed.length ? `，${r.missed.length} 条状态已变、跳过` : ''}。`);
+      viewReview();
+    } catch (e) { document.getElementById('rve').textContent = e.message; }
+  };
+  $app.querySelectorAll('[data-bulk]').forEach(b => b.onclick = () => bulk(b.dataset.bulk));
+
+  const one = async (path, body) => {
+    try { await req(path, body); setFlash('已处理。'); viewReview(); }
+    catch (e) { document.getElementById('rve').textContent = e.message; }
+  };
+  $app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => one('/user', { id: b.dataset.u, action: b.dataset.a }));
+  $app.querySelectorAll('[data-qact]').forEach(b => b.onclick = () => one('/quiz/review', { id: b.dataset.qact, approve: b.dataset.qv === '1' }));
+  $app.querySelectorAll('[data-tact]').forEach(b => b.onclick = () => one('/triage/review', { id: b.dataset.tact, action: b.dataset.tv }));
+  $app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => one('/report', { id: b.dataset.r, valid: b.dataset.v === '1' }));
+  $app.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { UD = b.dataset.view; TAB = 'users'; location.hash = '#users'; viewUsers(); });
+  $app.querySelectorAll('[data-rv-home]').forEach(b => b.onclick = () => { TAB = 'homes'; location.hash = '#homes'; });
+}
+
+const rvEmpty = t => `<p class="muted">${t}</p>`;
+
+async function rvProfile() {
+  const d = await req('/queue').catch(() => ({ pending: [] }));
+  const items = d.pending.map(u => ({ id: u.id, u }));
+  return {
+    items,
+    html: items.map(({ u }) => `<div class="person"><div class="head">
+      <input type="checkbox" data-sel="${u.id}" ${RV.sel.has(u.id) ? 'checked' : ''} title="选中">
+      ${u.avatar_id ? `<img class="av" src="/admin/api/img?id=${u.avatar_id}&user_id=${u.id}" alt="">` : ''}
+      <span class="name">${esc(u.nickname)}</span><span class="city">${esc(u.city)}${u.region ? ' · ' + esc(u.region) : ''}</span>
+      ${u.gender ? `<span class="pill gender">${esc(GENDER[u.gender] || u.gender)}</span>` : ''}
+      <span class="tags">${esc(ctl(u.contact_type))}：${esc(u.contact_value)}</span></div>
+      <div class="bio">${esc(u.bio)}</div>
+      <div class="foot"><button class="btn" data-u="${u.id}" data-a="approve">通过</button>
+      <button class="btn ghost" data-u="${u.id}" data-a="reject">退回</button>
+      <button class="btn ghost" data-view="${u.id}">详情</button>
+      <button class="btn danger" data-u="${u.id}" data-a="ban">封禁</button></div></div>`).join('') || rvEmpty('没有待审核的资料。'),
+  };
+}
+
+async function rvQuiz() {
+  const d = await req('/quiz?status=pending').catch(() => ({ questions: [] }));
+  const items = d.questions.map(q => ({ id: q.id, q }));
+  const TYPE_T = { single: '单选', multi: '多选', bool: '判断', fill: '填空', sub: '主观' };
+  return {
+    items,
+    html: items.map(({ q }) => `<div class="person"><div class="head">
+      <input type="checkbox" data-sel="${q.id}" ${RV.sel.has(q.id) ? 'checked' : ''} title="选中">
+      <span class="pill">${esc(TYPE_T[q.type] || q.type)}</span>
+      <span class="name">${esc(String(q.q).slice(0, 60))}</span>
+      ${q.cat ? `<span class="city">${esc(q.cat)}</span>` : ''}</div>
+      <div class="bio">${(q.opts || []).map((o, i) => `<span class="pill ${(q.answer || []).includes(i) ? 'active' : ''}">${LET(i)}. ${esc(String(o).slice(0, 40))}</span>`).join(' ') || '（无选项）'}</div>
+      <div class="mini">解析：${esc(String(q.why || '—').slice(0, 120))}</div>
+      <div class="foot"><button class="btn" data-qact="${q.id}" data-qv="1">通过</button>
+      <button class="btn ghost" data-qact="${q.id}" data-qv="0">驳回</button></div></div>`).join('') || rvEmpty('没有待审核的题目。'),
+  };
+}
+
+async function rvTriage() {
+  const d = await req('/triage?state=pending').catch(() => ({ items: [] }));
+  const items = d.items.map(x => ({ id: x.id, x }));
+  const KIND = { post: '帖子', bottle: '瓶子' };
+  const LV = { normal: '正常', watch: '观察' };
+  return {
+    items,
+    html: items.map(({ x }) => `<div class="person"><div class="head">
+      <input type="checkbox" data-sel="${x.id}" ${RV.sel.has(x.id) ? 'checked' : ''} title="选中">
+      <span class="pill ${x.level === 'watch' ? 'pending' : ''}">${LV[x.level] || x.level}</span>
+      <span class="name">${esc(x.nickname || '(已删除)')}</span>
+      <span class="city">${esc(KIND[x.kind] || x.kind)} · ${fmt(x.created_at)}</span></div>
+      <div class="bio">${esc(String(x.content || '').slice(0, 300) || '（取不到正文）')}</div>
+      ${x.reason ? `<div class="mini">分诊理由：${esc(x.reason)}</div>` : '<div class="mini">模型没跑过（engine 为空），这条只是入队，未判定。</div>'}
+      <div class="foot"><button class="btn" data-tact="${x.id}" data-tv="review">看过了</button>
+      <button class="btn ghost" data-tact="${x.id}" data-tv="dismiss">撤下</button>
+      ${x.user_id ? `<button class="btn ghost" data-view="${x.user_id}">看用户</button>` : ''}</div></div>`).join('') || rvEmpty('分诊队列是空的。'),
+  };
+}
+
+async function rvReports() {
+  const d = await req('/reports?status=open').catch(() => ({ reports: [] }));
+  const items = d.reports.map(r => ({ id: r.id, r }));
+  return {
+    items,
+    html: items.map(({ r }) => `<div class="person">
+      <div class="head"><span class="name">${esc(r.nickname || '(已删除)')}</span>
+        <span class="city">${esc(r.city || '—')} · 状态 ${esc(UT[r.ustatus] || r.ustatus || '—')}</span>
+        <span class="tags"><i>${R[r.reason] || esc(r.reason)}</i> · ${fmt(r.created_at)}</span></div>
+      <div class="bio">${esc(r.detail || '(没有补充说明)')}</div>
+      <div class="foot">
+        <button class="btn" data-r="${r.id}" data-v="1">举报成立</button>
+        <button class="btn ghost" data-r="${r.id}" data-v="0">驳回</button>
+        ${r.target_id ? `<button class="btn ghost" data-view="${r.target_id}">看用户</button>` : ''}</div></div>`).join('') || rvEmpty('没有待处理的举报。'),
+  };
+}
+
+// 老地址 #queue 保底：重定向到审核中心的资料 tab
+async function viewQueue() {
+  RV.tab = 'profile';
+  if (!RV_TABS.some(t => t[0] === 'review')) TAB = 'review';
+  location.replace('#review');
+  return viewReview('profile');
+}
+
+/* ---------------- 举报 ---------------- */
+async function viewReports() {
+  const d = await req('/reports?status=' + encodeURIComponent(RF.status));
+  const chips = [['open', '待处理'], ['upheld', '已成立'], ['dismissed', '已驳回'], ['', '全部']];
+  $app.innerHTML = `
+    <h1>举报</h1>
+    ${flash}
+    <div class="filters">${chips.map(([k, t]) => `<button class="chip ${RF.status === k ? 'on' : ''}" data-st="${k}">${t}</button>`).join('')}</div>
+    ${d.reports.map(r => `<div class="person">
+      <div class="head"><span class="name">${esc(r.nickname || '(已删除)')}</span>
+        <span class="city">${esc(r.city || '—')} · 状态 ${esc(UT[r.ustatus] || r.ustatus || '—')}</span>
+        <span class="tags"><i>${R[r.reason] || esc(r.reason)}</i> · ${fmt(r.created_at)}</span></div>
+      <div class="bio">${esc(r.detail || '(没有补充说明)')}</div>
+      <div class="foot">
+        ${r.status === 'open' ? `<button class="btn" data-r="${r.id}" data-v="1">举报成立</button>
+          <button class="btn ghost" data-r="${r.id}" data-v="0">驳回</button>` : `<span class="mini">处理于 ${fmt(r.handled_at)} · ${esc(r.handled_by || '')}</span>`}
+        ${r.target_id ? `<button class="btn ghost" data-view="${r.target_id}">看用户</button>` : ''}
+        ${r.status === 'open' && r.target_id ? `<button class="btn danger" data-u="${r.target_id}" data-a="ban">封禁</button>` : ''}
+      </div></div>`).join('') || '<p class="muted">没有举报。</p>'}
+    <div class="err" id="re"></div>`;
+
+  $app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { RF.status = b.dataset.st; viewReports(); });
+  $app.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => {
+    try { await req('/report', { id: b.dataset.r, valid: b.dataset.v === '1' }); viewReports(); }
+    catch (e) { document.getElementById('re').textContent = e.message; }
+  });
+  $app.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    if (!(await siteConfirm('封禁这个账号？', { danger: true, okText: '封禁' }))) return;
+    try { await req('/user', { id: b.dataset.u, action: b.dataset.a }); viewReports(); }
+    catch (e) { document.getElementById('re').textContent = e.message; }
+  });
+  $app.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { UD = b.dataset.view; TAB = 'users'; location.hash = '#users'; viewUsers(); });
+}
+
+/* ---------------- 题库 ---------------- */
+const TYPE = { single: '单选', multi: '多选', bool: '判断', fill: '填空', sub: '主观' };
+const rich = s => (window.renderRich ? window.renderRich(s) : esc(s));
+const LET = i => { let s = '', n = i + 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+
+const JSON_TPL = '[\n  {\n    "cat": "med",\n    "type": "single",\n    "q": "补佳乐（Progynova）的有效成分是？",\n    "opts": ["雌二醇", "戊酸雌二醇", "炔雌醇", "结合雌激素"],\n    "a": 1,\n    "why": "补佳乐是戊酸雌二醇片。",\n    "src_name": "雌二醇片",\n    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/estrogen/estradiol",\n    "score": 2,\n    "weight": 2,\n    "gate_kind": "required"\n  }\n]';
+const CSV_TPL = 'cat,type,q,opt1,opt2,opt3,opt4,answer,why,src_name,src_url,score,weight,gate_kind\n' +
+  'med,single,补佳乐的有效成分是？,雌二醇,戊酸雌二醇,炔雌醇,结合雌激素,B,补佳乐是戊酸雌二醇片。,雌二醇片,,2,3,required\n' +
+  'med,multi,下面哪些属于雌激素制剂？,雌二醇,黄体酮,睾酮,戊酸雌二醇,"A,D",雌二醇和戊酸雌二醇都是雌激素。,HRT 综述,,1,1,optional\n' +
+  'med,fill,补佳乐的有效成分是？,,,,,戊酸雌二醇,补佳乐是戊酸雌二醇片。,雌二醇片,,1,1,optional\n' +
+  'test,bool,抽血前可以在采血侧手臂涂雌二醇凝胶。,,,,,B,采血前不要在采血手臂用药。,监测,,1,2,fixed\n' +
+  'med,sub,开始 HRT 前最应该先确认什么？,,,,,先做基础检查并咨询医生，确认没有禁忌症。,主观题参考答案。,HRT 综述,,1,1,optional';
+
+function typeFieldsHtml(type, q = {}) {
+  if (type === 'fill') {
+    return `<label>可接受答案（一行一个，最多 6 个；判分忽略空格、全半角和标点）</label>
+      <textarea id="answers" rows="2" placeholder="例如：戊酸雌二醇">${esc((q.answer || []).join('\n'))}</textarea>`;
+  }
+  if (type === 'sub') {
+    return `<label>参考答案 / 评分要点（学员提交后对照，不自动判分）</label>
+      <textarea id="answers" rows="3" placeholder="写出参考答案或评分要点（至少 5 个字）">${esc((q.answer || []).join('\n'))}</textarea>`;
+  }
+  if (type === 'bool') {
+    const a = Array.isArray(q.answer) && q.answer.length ? Number(q.answer[0]) : 0;
+    return `<label>正确答案</label>
+      <div class="boolopts">
+        <label class="inl"><input type="radio" name="a" value="0" ${a === 0 ? 'checked' : ''}> 正确</label>
+        <label class="inl"><input type="radio" name="a" value="1" ${a === 1 ? 'checked' : ''}> 错误</label>
+      </div>`;
+  }
+  const opts = Array.isArray(q.opts) && q.opts.length ? q.opts.slice() : ['', '', '', ''];
+  while (opts.length < 4) opts.push('');
+  const ans = new Set((q.answer || []).map(Number));
+  const multi = type === 'multi';
+  return `<label>选项（至少 2 个，不限数量；${multi ? '勾出所有正确答案（至少 2 个）' : '点圆点选正确答案'}）</label>
+    <div class="opts-edit">${opts.map((o, i) => `<div class="orow">
+      <input type="${multi ? 'checkbox' : 'radio'}" name="a" value="${i}" ${ans.has(i) ? 'checked' : ''}>
+      <input type="text" class="o" data-i="${i}" maxlength="120" value="${esc(o)}" placeholder="选项 ${LET(i)}">
+      <button type="button" class="delopt" title="删除这个选项" aria-label="删除选项">×</button>
+    </div>`).join('')}</div>
+    <button type="button" class="addopt">＋ 加一个选项</button>`;
+}
+
+function readForm(form) {
+  const type = form.querySelector('#type').value;
+  const val = id => { const el = form.querySelector('#' + id); return el ? el.value : ''; };
+  const data = {
+    cat: val('cat') === '__new__' ? val('newcat').trim() : val('cat'), type, q: val('q').trim(), why: val('why').trim(),
+    img: form._img || '',
+    src_name: val('srcName').trim(), src_url: val('srcUrl').trim(),
+    score: Number(val('score')) || 1, weight: Number(val('weight')) || 1, gate_kind: val('gatekind') || 'optional',
+  };
+  if (type === 'fill') {
+    data.answer = val('answers').split('\n').map(s => s.trim()).filter(Boolean);
+  } else if (type === 'sub') {
+    data.answer = [val('answers').trim()].filter(Boolean);
+  } else if (type === 'bool') {
+    const checked = form.querySelector('input[name=a]:checked');
+    data.answer = [Number(checked ? checked.value : 0)];
+  } else {
+    const rows = [...form.querySelectorAll('.opts-edit .orow')];
+    const opts = [], map = new Map();
+    rows.forEach((row, i) => {
+      const t = row.querySelector('.o').value.trim();
+      if (t) { map.set(i, opts.length); opts.push(t); }
+    });
+    data.opts = opts;
+    data.answer = [...form.querySelectorAll('.opts-edit input[name=a]:checked')]
+      .map(el => map.get(Number(el.value))).filter(i => i !== undefined);
+  }
+  return data;
+}
+
+function qFormHtml(cats, q = {}) {
+  const type = q.type || 'single';
+  return `
+    <label>题型</label>
+    <select id="type">${Object.entries(TYPE).map(([k, v]) => `<option value="${k}" ${type === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <label>分类</label>
+    <select id="cat">${cats.map(([k, v]) => `<option value="${k}" ${q.cat === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}<option value="__new__" ${q.cat && !cats.some(([k]) => k === q.cat) ? 'selected' : ''}>＋ 新建分类…</option></select>
+    <input id="newcat" maxlength="12" placeholder="新分类名，例如「声音训练」" value="${q.cat && !cats.some(([k]) => k === q.cat) ? esc(q.cat) : ''}" hidden>
+    <div class="grid2">
+      <div><label>分值（答对得几分）</label><input type="number" id="score" min="1" max="100" value="${Number(q.score) || 1}"></div>
+      <div><label>权重（1–10，越大越容易被抽到）</label><input type="number" id="weight" min="1" max="10" value="${Number(q.weight) || 1}"></div>
+    </div>
+    <div><label>入站卷里的角色</label>
+      <select id="gatekind">
+        <option value="optional" ${q.gate_kind === 'required' || q.gate_kind === 'fixed' ? '' : 'selected'}>自选（随机抽）</option>
+        <option value="required" ${q.gate_kind === 'required' ? 'selected' : ''}>必答（从必答池抽）</option>
+        <option value="fixed" ${q.gate_kind === 'fixed' ? 'selected' : ''}>必定出现（每份卷子都出）</option>
+      </select></div>
+    <label>题干</label><textarea id="q" rows="2" maxlength="300" placeholder="例如：补佳乐的有效成分是？">${esc(q.q || '')}</textarea>
+    <div id="fields"></div>
+    <label>配图 <small class="muted">（可选，压缩后存在题目里，题干下方展示）</small></label>
+    <div class="imgrow">
+      <input type="file" id="imgfile" accept="image/png,image/jpeg,image/webp">
+      <button type="button" class="btn ghost small" id="imgclear" hidden>删除图片</button>
+      <img id="imgprev" class="qimg prev" hidden alt="题目配图预览">
+    </div>
+    <label>解析（为什么，至少 5 个字）</label><textarea id="why" rows="3" maxlength="1000">${esc(q.why || '')}</textarea>
+    <div class="grid2">
+      <div><label>来源名称</label><input id="srcName" maxlength="60" value="${esc(q.src?.[0] || '')}" placeholder="例如：雌二醇片"></div>
+      <div><label>来源链接</label><input id="srcUrl" maxlength="300" value="${esc(q.src?.[1] || '')}" placeholder="https://mtf.wiki/..."></div>
+    </div>
+    <details class="fmthelp"><summary class="mini">题干 / 选项 / 解析支持哪些格式</summary>
+      <div class="mini fmtlist">**粗体**　*斜体*　\`行内代码\`　- 列表　1. 有序列表　&gt; 引用　[文字](https://链接)　^上标^　~下标~　\`\`\`代码块\`\`\`</div>
+    </details>
+    <div class="rich preview" id="prev"></div>`;
+}
+
+function mountQForm(form, q, onSubmit) {
+  const fields = form.querySelector('#fields');
+  const preview = form.querySelector('#prev');
+  fields.innerHTML = typeFieldsHtml(q.type || 'single', q);
+
+  // 图片：先选文件，前端压到 ~900px / JPEG，控制 D1 单行体积
+  form._img = q.img || '';
+  const imgPrev = form.querySelector('#imgprev'), imgClear = form.querySelector('#imgclear');
+  const showImg = () => {
+    if (!imgPrev) return;
+    imgPrev.hidden = !form._img;
+    if (form._img) imgPrev.src = form._img;
+    imgClear.hidden = !form._img;
+  };
+  showImg();
+  if (form.querySelector('#imgfile')) form.querySelector('#imgfile').onchange = e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const im = new Image();
+    im.onload = () => {
+      const max = 900;
+      const sc = Math.min(1, max / Math.max(im.width, im.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(im.width * sc));
+      cv.height = Math.max(1, Math.round(im.height * sc));
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      form._img = cv.toDataURL('image/jpeg', 0.82);
+      showImg();
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); siteAlert('这张图片读不出来，换一张试试'); };
+    im.src = url;
+  };
+  if (imgClear) imgClear.onclick = () => {
+    form._img = '';
+    const f = form.querySelector('#imgfile'); if (f) f.value = '';
+    showImg();
+  };
+
+  const addOpt = () => {
+    const box = form.querySelector('.opts-edit');
+    const n = box.querySelectorAll('.orow').length;
+    const type = form.querySelector('#type').value;
+    const row = document.createElement('div');
+    row.className = 'orow';
+    row.innerHTML = `<input type="${type === 'multi' ? 'checkbox' : 'radio'}" name="a" value="${n}">
+      <input type="text" class="o" data-i="${n}" maxlength="120" placeholder="选项 ${LET(n)}">
+      <button type="button" class="delopt" title="删除这个选项" aria-label="删除选项">×</button>`;
+    box.appendChild(row);
+  };
+  const renumber = () => {
+    form.querySelectorAll('.opts-edit .orow').forEach((row, i) => {
+      row.querySelector('input[name=a]').value = i;
+      row.querySelector('.o').dataset.i = i;
+      row.querySelector('.o').placeholder = '选项 ' + LET(i);
+    });
+  };
+  form.addEventListener('click', e => {
+    if (e.target.closest('.addopt')) { addOpt(); return; }
+    const del = e.target.closest('.delopt');
+    if (del) {
+      const box = form.querySelector('.opts-edit');
+      if (box.querySelectorAll('.orow').length <= 2) { siteAlert('至少留 2 个选项'); return; }
+      del.closest('.orow').remove();
+      renumber();
+    }
+  });
+
+  const refresh = () => {
+    const cur = readForm(form);
+    preview.innerHTML = cur.q ? rich(cur.q) : '<span class="muted">题干会在这里预览</span>';
+  };
+
+  const catSel = form.querySelector('#cat'), newCat = form.querySelector('#newcat');
+  if (catSel) catSel.onchange = () => { if (newCat) { newCat.hidden = catSel.value !== '__new__'; if (!newCat.hidden) newCat.focus(); } };
+  if (catSel && catSel.value === '__new__' && newCat) newCat.hidden = false;
+  form.querySelector('#q').addEventListener('input', refresh);
+  form.querySelector('#type').onchange = () => {
+    const cur = readForm(form);
+    cur.type = form.querySelector('#type').value;
+    fields.innerHTML = typeFieldsHtml(cur.type, cur);
+    refresh();
+  };
+  refresh();
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const errBox = form.querySelector('.err');
+    const btn = form.querySelector('button[type=submit]') || form.querySelector('button.btn');
+    const body = readForm(form);
+    if (body.q.length < 5) { errBox.textContent = '题干至少 5 个字'; return; }
+    if (btn) btn.disabled = true;
+    try { await onSubmit(body); }
+    catch (err) { errBox.textContent = err.message; if (btn) btn.disabled = false; }
+  };
+}
+
+function openDialog(html) {
+  const d = document.getElementById('dlg');
+  d.innerHTML = html;
+  if (!d.open) d.showModal();
+  d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close());
+  return d;
+}
+
+async function viewQuiz() {
+  const qs = new URLSearchParams();
+  if (QF.cat) qs.set('cat', QF.cat);
+  if (QF.status) qs.set('status', QF.status);
+  if (QF.type) qs.set('type', QF.type);
+  if (QF.q) qs.set('q', QF.q);
+  const [d, cfg] = await Promise.all([req('/quiz?' + qs.toString()), req('/config')]);
+  const c = cfg.config;
+  const s = cfg.stats || { optional: { n: 0, mx: 0, sum: 0 }, required: { n: 0, mx: 0, sum: 0 }, fixed: { n: 0, mx: 0, sum: 0 } };
+  const cats = Object.entries(d.cats);
+  const pages = Math.max(1, Math.ceil(d.questions.length / QPER));
+  const page = Math.min(Math.max(1, QF.page || 1), pages);
+  QF.page = page;
+  const shown = d.questions.slice((page - 1) * QPER, page * QPER);
+
+  const actsOf = q => [
+    `<button class="btn ghost small" data-act="edit" data-id="${q.id}">编辑</button>`,
+    q.status === 'pending'
+      ? `<button class="btn small" data-act="approve" data-id="${q.id}">通过</button><button class="btn ghost small" data-act="reject" data-id="${q.id}">驳回</button>`
+      : q.status === 'active' ? `<button class="btn danger small" data-act="off" data-id="${q.id}">下架</button>`
+      : q.status === 'off' ? `<button class="btn ghost small" data-act="on" data-id="${q.id}">恢复上架</button><button class="btn danger small" data-act="delete" data-id="${q.id}">删除</button>`
+      : `<button class="btn danger small" data-act="delete" data-id="${q.id}">删除</button>`,
+  ].join(' ');
+
+  const bodyHtml = q => `<div class="qbody">${q.img ? `<img class="qimg" src="${q.img}" alt="题目配图" loading="lazy">` : ''}${(q.type === 'fill' || q.type === 'sub')
+    ? `<p class="fillans">参考答案：${(q.answersText || []).map(t => `<code>${esc(t)}</code>`).join('、')}</p>`
+    : `<div class="opts">${q.opts.map((o, i) => `<div class="opt locked ${q.answer.includes(i) ? 'correct' : ''}">${q.answer.includes(i) ? '✓ ' : ''}<span class="rich">${rich(o)}</span></div>`).join('')}</div>`}</div>`;
+
+  $app.innerHTML = `
+    <h1>题库管理</h1>
+    ${flash}
+    <p class="muted">在用 ${d.counts.active} · 待审核 ${d.counts.pending} · 已下架 ${d.counts.off} · 已驳回 ${d.counts.rejected}。
+      你出的题先进「待审核」，点通过才进题库和注册抽题；已发布的题也能编辑，改完立即生效并记日志。</p>
+
+    <details class="box" open>
+      <summary><b>注册准入答题</b>（卷子怎么组；保存后立刻生效）</summary>
+      <form id="gatecfg" style="margin-top:12px">
+        <p class="muted">新用户注册后要答一张卷子才能填资料。卷子 = 题库里所有「必定出现」的题 + 从「必答」池抽 N 道 + 从「自选」池抽 M 道；每题分值在题目里设，及格线按分数算。</p>
+        <div class="grid2">
+          <div><label>自选题数（0–20）</label><input type="number" id="g_optional" min="0" max="20" value="${Number(c.gate_optional) || 0}"></div>
+          <div><label>必答题数（0–20）</label><input type="number" id="g_required" min="0" max="20" value="${Number(c.gate_required) || 0}"></div>
+          <div><label>及格分数（分）</label><input type="number" id="g_pass" min="1" max="200" value="${Number(c.gate_pass_score) || 1}"></div>
+          <div><label>必定出现的题</label><input id="g_fixed" value="${s.fixed.n} 道（在题库里标记）" disabled></div>
+        </div>
+        <p class="mini" id="gsum"></p>
+        <p class="mini" id="gwarn" style="color:var(--accent)"></p>
+        <p class="mini">题库里现在：自选 ${s.optional.n} 道 / 必答 ${s.required.n} 道 / 必定出现 ${s.fixed.n} 道。标记方法：下面每道题点「编辑」→「入站卷里的角色」。</p>
+        <div class="gbtns"><button class="btn">保存卷子设置</button></div>
+        <div class="err" id="gse"></div>
+      </form>
+    </details>
+    <div class="filters">
+      <select id="fcat"><option value="">全部分类</option>
+        ${cats.map(([k, v]) => `<option value="${esc(k)}" ${QF.cat === k ? 'selected' : ''}>${esc(v)}（${d.byCat[k] || 0}）</option>`).join('')}</select>
+      <select id="fstatus"><option value="">全部状态</option>
+        ${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${QF.status === k ? 'selected' : ''}>${v}（${d.counts[k] || 0}）</option>`).join('')}</select>
+      <select id="ftype"><option value="">全部题型</option>
+        ${Object.entries(d.types || TYPE).map(([k, v]) => `<option value="${k}" ${QF.type === k ? 'selected' : ''}>${esc(v)}（${d.byType[k] || 0}）</option>`).join('')}</select>
+      <input id="fkw" placeholder="搜题干 / 解析" value="${esc(QF.q)}">
+    </div>
+
+    <details class="box" ${QF.status === 'pending' || flash ? 'open' : ''}>
+      <summary><b>出题</b>（提交后进待审核）</summary>
+      <form id="newq" style="margin-top:14px">${qFormHtml(cats, {})}
+        <div class="gbtns"><button type="submit" class="btn">提交，等待审核</button></div>
+        <div class="err" id="ne"></div>
+      </form>
+    </details>
+
+    <details class="box">
+      <summary><b>批量导入</b>（JSON / CSV，逐条校验，全部进待审核）</summary>
+      <div class="filters" style="margin-top:12px">
+        <select id="ifmt"><option value="json">JSON</option><option value="csv">CSV</option></select>
+        <input type="file" id="ifile" accept=".json,.csv,application/json,text/csv">
+        <button type="button" class="btn ghost small" id="itpl">填个模板</button>
+      </div>
+      <textarea id="itext" rows="7" placeholder="把 JSON 数组或 CSV 粘贴到这里（也可以选文件）"></textarea>
+      <div class="gbtns"><button type="button" class="btn" id="ido">导入</button></div>
+      <div id="ires" class="mini"></div>
+    </details>
+
+    <div class="quizmeta mini">共 ${d.questions.length} 道${pages > 1 ? `，第 ${page} / ${pages} 页` : ''}　点一行看选项和解析</div>
+    ${pager(page, pages, n => { QF.page = n; viewQuiz(); })}
+    <div id="qlist">
+      ${shown.map(q => {
+        return `<div class="qrow" data-id="${q.id}">
+          <div class="qrow-main" role="button" tabindex="0" aria-expanded="false">
+            <span class="qrow-arrow">▸</span>
+            <span class="pill ${q.status}">${ST[q.status] || q.status}</span>
+            <span class="pill type-${q.type}">${(d.types || TYPE)[q.type] || q.type}</span>
+            <span class="pill kind-${q.gate_kind || 'optional'}">${q.gate_kind === 'fixed' ? '必定出现' : q.gate_kind === 'required' ? '必答' : '自选'} · ${q.score} 分 · 权重 ${q.weight || 1}</span>
+            <span class="qrow-cat">${esc(d.cats[q.cat] || q.cat)}</span>
+            <span class="qrow-q" title="${esc(q.q)}">${esc(q.q)}</span>
+            <span class="qrow-acts">${actsOf(q)}</span>
+          </div>
+          <div class="qrow-body" hidden>
+            ${bodyHtml(q)}
+            <p class="why rich">${rich(q.why)}</p>
+            ${q.src[1] ? `<p class="src"><a href="${esc(q.src[1])}" target="_blank" rel="noopener">来源：${esc(q.src[0])}</a></p>` : q.src[0] ? `<p class="src">来源：${esc(q.src[0])}</p>` : ''}
+            <p class="mini">编号 ${esc(q.id)} · 更新于 ${fmt(q.updated_at)}</p>
+          </div>
+        </div>`;
+      }).join('') || '<p class="muted">没有符合条件的题目。</p>'}
+    </div>
+    ${pager(page, pages, n => { QF.page = n; viewQuiz(); })}
+    <div class="err" id="qe"></div>`;
+
+  $app.querySelector('#fcat').onchange = e => { QF.cat = e.target.value; QF.page = 1; viewQuiz(); };
+  $app.querySelector('#fstatus').onchange = e => { QF.status = e.target.value; QF.page = 1; viewQuiz(); };
+  $app.querySelector('#ftype').onchange = e => { QF.type = e.target.value; QF.page = 1; viewQuiz(); };
+  let timer;
+  $app.querySelector('#fkw').oninput = e => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      QF.q = e.target.value.trim(); QF.page = 1;
+      const pos = e.target.selectionStart;
+      viewQuiz().then(() => { const el = $app.querySelector('#fkw'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
+    }, 400);
+  };
+  bindPager(n => { QF.page = n; viewQuiz(); });
+
+  // 注册准入答题（卷子怎么组）
+  const gcalc = () => {
+    const opt = Math.max(0, Math.min(20, Number($app.querySelector('#g_optional').value) || 0));
+    const reqN = Math.max(0, Math.min(20, Number($app.querySelector('#g_required').value) || 0));
+    const pass = Math.max(1, Math.min(200, Number($app.querySelector('#g_pass').value) || 1));
+    const reqTake = Math.min(reqN, s.required.n);
+    const optTake = Math.min(opt, s.optional.n);
+    const totalQ = s.fixed.n + reqTake + optTake;
+    const maxScore = s.fixed.sum + reqTake * s.required.mx + optTake * s.optional.mx;
+    $app.querySelector('#gsum').textContent =
+      `按当前题库：共 ${totalQ} 题（必定出现 ${s.fixed.n} + 必答 ${reqTake} + 自选 ${optTake}），满分 ${maxScore} 分，及格 ${pass} 分。` +
+      (reqN > s.required.n ? ` 题库里的必答题不足 ${reqN} 道，会按实际数量出。` : '') +
+      (opt > s.optional.n ? ` 题库里的自选题不足 ${opt} 道，会按实际数量出。` : '');
+    $app.querySelector('#gwarn').textContent = pass > maxScore
+      ? `⚠ 及格分 ${pass} 高于按当前题库能拿到的 ${maxScore} 分，没人能通过；先补题或调低及格分。`
+      : '';
+    return { opt, req: reqN, pass };
+  };
+  ['g_optional', 'g_required', 'g_pass'].forEach(id => $app.querySelector('#' + id).oninput = gcalc);
+  gcalc();
+  $app.querySelector('#gatecfg').onsubmit = async e => {
+    e.preventDefault();
+    const { opt, req: reqN, pass } = gcalc();
+    if (opt + reqN > 20) { $app.querySelector('#gse').textContent = '自选题 + 必答题合计不能超过 20 道'; return; }
+    try {
+      await req('/config', { gate_optional: opt, gate_required: reqN, gate_pass_score: pass });
+      setFlash('卷子设置已保存。');
+      viewQuiz();
+    } catch (err) { $app.querySelector('#gse').textContent = err.message; }
+  };
+
+  // 一行一题：点行展开选项 / 解析 / 来源
+  $app.querySelectorAll('.qrow-main').forEach(main => {
+    const row = main.parentElement, body = row.querySelector('.qrow-body');
+    const toggle = () => {
+      const open = body.hidden;
+      body.hidden = !open;
+      row.classList.toggle('open', open);
+      main.setAttribute('aria-expanded', String(open));
+    };
+    main.onclick = e => { if (e.target.closest('button')) return; toggle(); };
+    main.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+  });
+
+  // 出题
+  mountQForm($app.querySelector('#newq'), {}, async body => {
+    const r = await req('/quiz/create', body);
+    setFlash(`已提交，题目 ${r.id} 在「待审核」里，通过后生效。`);
+    QF.status = 'pending'; QF.page = 1;
+    viewQuiz();
+  });
+
+  // 批量导入
+  const itext = $app.querySelector('#itext');
+  const ifmt = $app.querySelector('#ifmt');
+  $app.querySelector('#itpl').onclick = () => { itext.value = ifmt.value === 'csv' ? CSV_TPL : JSON_TPL; };
+  $app.querySelector('#ifile').onchange = async e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    itext.value = await f.text();
+    ifmt.value = /\.csv$/i.test(f.name) ? 'csv' : 'json';
+  };
+  $app.querySelector('#ido').onclick = async () => {
+    const box = $app.querySelector('#ires');
+    box.innerHTML = '<span class="muted">导入中…</span>';
+    try {
+      const r = await req('/quiz/import', { format: ifmt.value, text: itext.value });
+      box.innerHTML = `<div class="callout good">导入了 ${r.imported} 道，已进「待审核」。</div>` +
+        (r.errors.length ? `<div class="callout bad">${r.errors.length} 条没通过：</div><ul>${r.errors.map(x => `<li>第 ${x.row} 条：${esc(x.error)}</li>`).join('')}</ul>` : '');
+      if (r.imported) { QF.status = 'pending'; QF.page = 1; }
+    } catch (e) {
+      box.innerHTML = `<div class="callout bad">${esc(e.message)}</div>`;
+    }
+  };
+
+  // 行内操作
+  $app.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+    const card = b.closest('.qrow');
+    const q = shown.find(x => x.id === b.dataset.id);
+    if (!q) return;
+    try {
+      if (b.dataset.act === 'edit') {
+        const dlg = openDialog(`<h3>编辑题目</h3>
+          <form id="eq">${qFormHtml(cats, q)}
+            <div class="gbtns"><button type="submit" class="btn">保存修改</button><button type="button" class="btn ghost" data-close>取消</button></div>
+            <div class="err" id="ee"></div>
+          </form>`);
+        mountQForm(dlg.querySelector('#eq'), q, async body => {
+          await req('/quiz/update', { ...body, id: q.id });
+          dlg.close();
+          setFlash('已保存修改，立即生效。');
+          viewQuiz();
+        });
+        return;
+      }
+      if (b.dataset.act === 'off') {
+        if (!(await siteConfirm(`下架这道题？\n\n${q.q}\n\n下架后题库练习和注册抽题都不再出现，随时可以恢复。`, { danger: true, okText: '下架' }))) return;
+        await req('/quiz/status', { id: q.id, status: 'off' });
+      } else if (b.dataset.act === 'on') {
+        await req('/quiz/status', { id: q.id, status: 'active' });
+      } else if (b.dataset.act === 'delete') {
+        if (!(await siteConfirm(`彻底删除这道题？\n\n${q.q}\n\n删除后无法恢复。`, { danger: true, okText: '删除' }))) return;
+        await req('/quiz/delete', { id: q.id });
+      } else {
+        await req('/quiz/review', { id: q.id, approve: b.dataset.act === 'approve' });
+      }
+      viewQuiz();
+    } catch (e) { document.getElementById('qe').textContent = e.message; }
+  });
+}
+
+/* ---------------- 影子封禁 ---------------- */
+// 只挡输出不砍输入：她的帖子/瓶子对别人不可见，但她照常能读能求助。
+// 期限必须逐个指定 —— 无期限的影子封禁等于永久沉默，人会自己走掉且不知道为什么。
+async function viewShadow() {
+  const d = await req('/shadow');
+  const def = d.defaultDays || 7;
+  const DAYS = [1, 3, 7, 14, 30];
+  $app.innerHTML = `
+    <h1>影子封禁（${(d.list || []).filter(x => x.active).length}）</h1>
+    ${flash}
+    <div class="callout">${Object.entries(d.exempt || {}).map(([k, v]) => `<b>${esc(k)}</b> ${esc(String(v))}`).join(' · ')}
+      <div class="mini" style="margin-top:6px">上面这些路径在影子封禁下必须正常工作：她的申诉、求助、告警不能被一起挡掉。</div></div>
+    <p class="muted">影子封禁 = 她发的东西别人看不到，但她自己照常能读能求助。看不到惩罚，也不会有「被挂了」的公开羞辱。默认 ${def} 天，到期自动解除，也可以随时手动解。</p>
+
+    <details class="box" open>
+      <summary><b>上影子封禁</b></summary>
+      <form id="shf" style="margin-top:14px">
+        <label>用户 ID（32 位）</label>
+        <input id="s_uid" maxlength="32" placeholder="从「用户」页的详情里复制" required>
+        <label>期限（天）</label>
+        <div class="filters">${DAYS.map(n => `<button type="button" class="chip ${n === def ? 'on' : ''}" data-days="${n}">${n} 天</button>`).join('')}
+          <input id="s_days" type="number" min="1" max="365" value="${def}" style="width:110px"></div>
+        <label>原因（会记进日志，可留空）</label>
+        <input id="s_reason" maxlength="300" placeholder="例如：反复发广告，已提醒过一次">
+        <div class="gbtns"><button class="btn">上影子封禁</button></div>
+        <div class="err" id="she"></div>
+      </form>
+    </details>
+
+    <h2>生效中（${(d.list || []).length}）</h2>
+    ${(d.list || []).map(x => `<div class="person">
+      <div class="head"><span class="name">${esc(x.nickname || '(已删除)')}</span>
+        <span class="city">${esc(x.city || '—')} · ${esc(x.email || '')}</span>
+        <span class="pill ${x.active ? 'rejected' : 'off'}">${x.active ? `还剩 ${x.days_left} 天` : '已过期'}</span></div>
+      <div class="mini">原因：${esc(x.reason || '（没写）')} · 由 ${esc(x.by_admin || '—')} · ${fmt(x.created_at)} 上 · ${fmt(x.expires_at)} 到期</div>
+      <div class="foot">
+        <button class="btn" data-lift="${esc(x.user_id)}">立即解除</button>
+        <button class="btn ghost" data-view="${esc(x.user_id)}">看用户</button></div></div>`).join('') || '<p class="muted">现在没有人被影子封禁。</p>'}
+    <div class="err" id="sle"></div>`;
+
+  $app.querySelectorAll('[data-days]').forEach(b => b.onclick = () => {
+    $app.querySelector('#s_days').value = b.dataset.days;
+    $app.querySelectorAll('[data-days]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  $app.querySelector('#shf').onsubmit = async e => {
+    e.preventDefault();
+    const id = $app.querySelector('#s_uid').value.trim();
+    try {
+      await req('/shadow/apply', { user_id: id, days: Number($app.querySelector('#s_days').value), reason: $app.querySelector('#s_reason').value.trim() });
+      setFlash('已上影子封禁。'); viewShadow();
+    } catch (err) { $app.querySelector('#she').textContent = err.message; }
+  };
+  $app.querySelectorAll('[data-lift]').forEach(b => b.onclick = async () => {
+    if (!(await siteConfirm('立即解除影子封禁？', { okText: '解除' }))) return;
+    try { await req('/shadow/lift', { user_id: b.dataset.lift }); setFlash('已解除。'); viewShadow(); }
+    catch (e) { document.getElementById('sle').textContent = e.message; }
+  });
+  $app.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { UD = b.dataset.view; TAB = 'users'; location.hash = '#users'; viewUsers(); });
+}
+
+/* ---------------- 信誉分 ---------------- */
+async function viewTrust() {
+  const d = await req('/trust');
+  const BAND = { limited: '收缩可见性', watch: '观察', normal: '正常' };
+  const REASON = { report_upheld: '举报核实成立', block_3: '被 ≥3 人拉黑', request_rejected: '申请被拒超阈值', active_week: '持续活跃', admin: '人工调整' };
+  $app.innerHTML = `
+    <h1>信誉分</h1>
+    ${flash}
+    <p class="muted">分数不对外公开（公开就是给攻击者一个靶子）。这里只列<b>有过变动</b>的人，其余都是默认 ${d.start} 分。</p>
+    <div class="callout">
+      <b>档位</b>：${(d.bands || []).map(b => `${esc(BAND[b.band] || b.band)} ≤ ${b.max === null ? '∞' : b.max}`).join(' · ')}
+      <div class="mini" style="margin-top:6px"><b>权重</b>：${Object.entries(d.weights || {}).map(([k, v]) => `${esc(REASON[k] || k)} ${v > 0 ? '+' : ''}${v}`).join(' · ')}</div>
+      <div class="mini">关键词命中<b>不扣分</b>，只进审核中心的分诊队列。医疗版里「激素」「手术中介」都是正常讨论。</div>
+    </div>
+    <div class="filters"><span class="mini">当前分布：${Object.entries(d.counts || {}).map(([k, v]) => `${esc(BAND[k] || k)} ${v}`).join(' · ') || '还没有扣过分的人'}</span></div>
+    ${(d.list || []).map(x => `<div class="person">
+      <div class="head"><span class="name">${esc(x.nickname || '(已删除)')}</span>
+        <span class="city">${esc(x.city || '—')}</span>
+        <span class="pill ${x.band === 'limited' ? 'rejected' : x.band === 'watch' ? 'pending' : 'active'}">${esc(BAND[x.band] || x.band)} ${x.score}</span></div>
+      <div class="mini">最近变动：${fmt(x.updated_at)}</div>
+      <div class="foot">
+        <button class="btn ghost small" data-td="${esc(x.user_id)}">看流水 / 调整</button>
+        <button class="btn ghost small" data-view="${esc(x.user_id)}">看用户</button></div></div>`).join('') || '<p class="muted">还没有人掉过分。</p>'}
+    <div id="tdetail"></div>
+    <div class="err" id="tre"></div>`;
+
+  $app.querySelectorAll('[data-td]').forEach(b => b.onclick = async () => {
+    const box = document.getElementById('tdetail');
+    try {
+      const t = await req('/trust?user_id=' + encodeURIComponent(b.dataset.td));
+      box.innerHTML = `<h2>${esc(t.user ? (t.user.nickname || '(未填资料)') : b.dataset.td)}</h2>
+        <p class="mini">当前 ${t.score} 分 · ${esc(BAND[t.band] || t.band)}</p>
+        <table class="utable"><thead><tr><th>时间</th><th>变动</th><th>原因</th><th>参考</th><th>之后</th></tr></thead><tbody>
+        ${(t.events || []).map(e => `<tr><td class="mini">${fmt(e.created_at)}</td>
+          <td><b>${e.delta > 0 ? '+' : ''}${e.delta}</b></td>
+          <td>${esc(REASON[e.reason] || e.reason)}</td>
+          <td class="mini">${esc(String(e.ref || '—').slice(0, 40))}</td>
+          <td>${e.score}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">还没有变动记录。</td></tr>'}
+        </tbody></table>
+        <form id="tadj" class="box" style="margin-top:12px">
+          <label>人工调整（-100 ~ 100，非零）</label>
+          <div class="grid2">
+            <div><input id="t_delta" type="number" min="-100" max="100" placeholder="例如 -10" required></div>
+            <div><input id="t_note" maxlength="200" placeholder="调整理由（会记日志）"></div>
+          </div>
+          <div class="gbtns"><button class="btn">保存调整</button></div>
+          <div class="err" id="tae"></div>
+        </form>`;
+      box.querySelector('#tadj').onsubmit = async e => {
+        e.preventDefault();
+        try {
+          await req('/trust/adjust', { user_id: b.dataset.td, delta: Number(box.querySelector('#t_delta').value), note: box.querySelector('#t_note').value.trim() });
+          setFlash('已调整。'); viewTrust();
+        } catch (err) { box.querySelector('#tae').textContent = err.message; }
+      };
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) { document.getElementById('tre').textContent = e.message; }
+  });
+  $app.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { UD = b.dataset.view; TAB = 'users'; location.hash = '#users'; viewUsers(); });
+}
+
+/* ---------------- 邀请码 ---------------- */
+async function viewInvites() {
+  const d = await req('/invites');
+  const stateText = s => s === 'ok' ? '可用' : s === 'used' ? '已用完' : s === 'expired' ? '已过期' : '已停用';
+  const uses = IP ? await req('/invites/uses?code=' + encodeURIComponent(IP)).catch(() => ({ uses: [] })) : null;
+  $app.innerHTML = `
+    <h1>邀请码</h1>
+    ${flash}
+    <p class="muted">新用户注册必须凭码（可在「设置」里关掉这个要求）。默认一码一人；可以一次发一批，也可以自定义一个好记的码。</p>
+    <details class="box" open>
+      <summary><b>生成邀请码</b></summary>
+      <form id="newinv" style="margin-top:14px">
+        <div class="grid2">
+          <div><label>可用次数</label><input id="mu" type="number" min="1" max="100" value="1"></div>
+          <div><label>有效天数（0 = 永久）</label><input id="dy" type="number" min="0" max="365" value="30"></div>
+        </div>
+        <label>备注（给谁、从哪来）</label><input id="note" maxlength="100" placeholder="例如：给 A 的">
+        <label>自定义码（留空自动生成）</label><input id="code" maxlength="24" placeholder="例如：WELCOME2026" style="text-transform:uppercase">
+        <div class="gbtns"><button class="btn">生成</button></div>
+        <div class="err" id="ie"></div>
+      </form>
+    </details>
+    <h2>全部邀请码（${d.invites.length}）</h2>
+    ${d.invites.map(i => `<div class="invrow">
+      <code class="invcode">${esc(i.code)}</code>
+      <button class="btn ghost small" data-copy="${esc(i.code)}">复制</button>
+      <span class="pill ${i.state === 'ok' ? 'active' : i.state === 'used' ? 'off' : 'rejected'}">${stateText(i.state)}</span>
+      <span class="muted">${i.uses}/${i.max_uses} 次 · ${esc(i.note || '无备注')} · ${i.expires_at ? '到 ' + new Date(i.expires_at * 1000).toLocaleDateString('zh-CN') : '永久'}</span>
+      ${i.used_by ? `<button class="linkbtn" data-uses="${esc(i.code)}">谁用了（${i.used_by}）</button>` : ''}
+      ${i.state === 'ok' ? `<button class="btn danger small" data-off="${esc(i.code)}">停用</button>` : ''}
+    </div>`).join('') || '<p class="muted">还没有邀请码。</p>'}
+    ${uses ? `<h2>${esc(IP)} 的使用记录</h2>
+      ${uses.uses.map(u => `<div class="mini">${fmt(u.created_at)} · ${esc(u.email)} · ${esc(u.nickname || '(未填资料)')} · ${esc(UT[u.status] || u.status || '')}</div>`).join('') || '<p class="muted">还没有人用。</p>'}
+      <p><button class="linkbtn" id="uses-back">收起</button></p>` : ''}
+    <div class="err" id="le"></div>`;
+
+  $app.querySelector('#newinv').onsubmit = async e => {
+    e.preventDefault();
+    const body = {
+      max_uses: Number($app.querySelector('#mu').value) || 1,
+      days: Number($app.querySelector('#dy').value) || 0,
+      note: $app.querySelector('#note').value.trim(),
+      code: $app.querySelector('#code').value.trim(),
+    };
+    try {
+      const r = await req('/invites/create', body);
+      setFlash(`已生成邀请码 ${r.code}`);
+      viewInvites();
+    } catch (err) { $app.querySelector('#ie').textContent = err.message; }
+  };
+  $app.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '已复制'; } catch { b.textContent = '复制失败'; }
+  });
+  $app.querySelectorAll('[data-uses]').forEach(b => b.onclick = () => { IP = b.dataset.uses; viewInvites(); });
+  const back = $app.querySelector('#uses-back');
+  if (back) back.onclick = () => { IP = null; viewInvites(); };
+  $app.querySelectorAll('[data-off]').forEach(b => b.onclick = async () => {
+    if (!(await siteConfirm(`停用邀请码 ${b.dataset.off}？停用后不能再用，已注册的人不受影响。`, { danger: true, okText: '停用' }))) return;
+    try { await req('/invites/disable', { code: b.dataset.off }); viewInvites(); }
+    catch (e) { document.getElementById('le').textContent = e.message; }
+  });
+}
+
+/* ---------------- 主页 ---------------- */
+async function viewHome() {
+  const d = await req('/home');
+  $app.innerHTML = `
+    <h1>主页</h1>
+    ${flash}
+    <p class="muted">首页「群岛」第一页顶部展示。支持 Markdown：标题、列表、表格、图片、链接、引用、代码块；
+      代码块写 <code>html</code> 或 <code>js</code> 会在沙盒 iframe 里运行，用来做小展示（碰不到页面本身，安全）。</p>
+    <div class="home-editor">
+      <div class="home-edit">
+        <div class="hbtns">
+          <button type="button" class="btn ghost small" id="ins-h2">标题</button>
+          <button type="button" class="btn ghost small" id="ins-b">粗体</button>
+          <button type="button" class="btn ghost small" id="ins-link">链接</button>
+          <button type="button" class="btn ghost small" id="ins-img">图片链接</button>
+          <button type="button" class="btn ghost small" id="hupl">上传图片</button>
+          <button type="button" class="btn ghost small" id="ins-table">表格</button>
+          <button type="button" class="btn ghost small" id="ins-html">HTML 展示块</button>
+          <button type="button" class="btn ghost small" id="ins-js">JS 展示块</button>
+          <input type="file" id="hfile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        </div>
+        <textarea id="hmd" rows="20" spellcheck="false" placeholder="# 欢迎&#10;&#10;这里写主页内容，支持 **Markdown** 和图片。"></textarea>
+        <div class="gbtns">
+          <button type="button" class="btn" id="hsave">保存主页</button>
+          <button type="button" class="btn ghost" id="hreload">重新载入</button>
+          <span class="mini" id="hmsg"></span>
+        </div>
+      </div>
+      <div>
+        <div class="mini" style="margin-bottom:6px">实时预览（脚本在沙盒里跑）</div>
+        <div class="home-preview" id="hprev"></div>
+      </div>
+    </div>`;
+
+  const ta = $app.querySelector('#hmd');
+  ta.value = d.md || '';
+  const prev = $app.querySelector('#hprev');
+  let timer = 0;
+  const draw = () => {
+    prev.innerHTML = ta.value.trim() ? renderMd(ta.value) : '<p class="muted">（空 = 首页不显示主页内容）</p>';
+    mountMd();
+  };
+  const later = () => { clearTimeout(timer); timer = setTimeout(draw, 120); };
+  ta.oninput = later;
+  draw();
+
+  const insert = text => {
+    const s = ta.selectionStart ?? ta.value.length, e = ta.selectionEnd ?? s;
+    ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = s + text.length;
+    later();
+  };
+  $app.querySelector('#ins-h2').onclick = () => insert('\n## 小标题\n');
+  $app.querySelector('#ins-b').onclick = () => insert('**粗体**');
+  $app.querySelector('#ins-link').onclick = () => insert('[文字](https://)');
+  $app.querySelector('#ins-table').onclick = () => insert('\n| 列 A | 列 B |\n| --- | --- |\n| 1 | 2 |\n');
+  $app.querySelector('#ins-html').onclick = () => insert('\n```html 260\n<button onclick="this.textContent=\'点了\'">点我</button>\n```\n');
+  $app.querySelector('#ins-js').onclick = () => insert('\n```js\nconst app = document.getElementById("app");\napp.textContent = "脚本运行了";\n```\n');
+
+  const file = $app.querySelector('#hfile');
+  $app.querySelector('#hupl').onclick = () => file.click();
+  file.onchange = async () => {
+    const f = file.files && file.files[0];
+    file.value = '';
+    if (!f) return;
+    const msg = $app.querySelector('#hmsg');
+    if (f.size > 500 * 1024) { msg.textContent = '图片要 500KB 以内'; return; }
+    const data = await new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(String(fr.result).split(',')[1] || '');
+      fr.onerror = rej;
+      fr.readAsDataURL(f);
+    }).catch(() => '');
+    if (!data) { msg.textContent = '读不出这张图'; return; }
+    msg.textContent = '上传中…';
+    try {
+      const r = await req('/home/img', { type: f.type, data });
+      insert(`\n![${f.name.replace(/\.[^.]+$/, '')}](${r.url})\n`);
+      msg.textContent = '已插入图片';
+    } catch (e) { msg.textContent = e.message; }
+  };
+
+  $app.querySelector('#hsave').onclick = async () => {
+    const msg = $app.querySelector('#hmsg');
+    msg.textContent = '保存中…';
+    try {
+      await req('/home', { md: ta.value });
+      setFlash('主页已保存。');
+      msg.textContent = '已保存';
+    } catch (e) { msg.textContent = e.message; }
+  };
+  $app.querySelector('#hreload').onclick = async () => {
+    const r = await req('/home');
+    ta.value = r.md || '';
+    draw();
+    setFlash('已重新载入。');
+  };
+}
+
+/* ---------------- 用户主页审核 ---------------- */
+let HST = 'all';
+function adminHomeFrame(h) {
+  const doc = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/gjs-base.css"><style>${h.css || ''}</style></head><body>${h.html || ''}</body></html>`;
+  return `<iframe class="home-site-frame" sandbox="allow-popups" style="height:460px" srcdoc="${esc(doc)}"></iframe>`;
+}
+async function viewHomes(page = 1) {
+  const d = await req('/homes?status=' + HST + '&page=' + page);
+  const st = [['all', '全部'], ['approved', '已发布'], ['rejected', '已下架']]
+    .map(([k, v]) => `<button class="btn ${HST === k ? '' : 'ghost'} small" data-hst="${k}">${v}</button>`).join(' ');
+  const cards = d.list.map(h => `
+    <div class="box">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div><strong>${esc(h.nickname || '未命名')}</strong>
+          <span class="mini">${esc(h.email)} · ${fmt(h.updated_at)}</span></div>
+        <span class="mini">${h.status === 'approved' ? '已发布' : h.status === 'rejected' ? '已下架' : h.status}</span>
+      </div>
+      <div class="home-preview" style="max-height:480px;margin:8px 0">${h.html ? adminHomeFrame(h) : (h.md ? renderMd(h.md) : '<p class="muted">（空）</p>')}</div>
+      ${h.reason ? `<p class="mini">上次退回原因：${esc(h.reason)}</p>` : ''}
+      <div class="gbtns">
+        ${h.status !== 'approved' ? `<button class="btn" data-hok="${h.user_id}">恢复发布</button>` : `<button class="btn ghost" data-hno="${h.user_id}">下架</button>`}
+        <button class="btn danger" data-hdel="${h.user_id}">删除</button>
+        <a class="btn ghost" href="/#/u/${h.user_id}" target="_blank">前台看</a>
+      </div>
+    </div>`).join('') || '<div class="empty">这里没有主页。</div>';
+  $app.innerHTML = `
+    <h1>用户主页</h1>
+    <p class="muted">用户主页保存即发布，这里用于定期巡查：发现违规点「下架」即可从前台隐藏，用户改完重新保存会恢复发布。脚本/游戏在沙盒 iframe 里跑，访问不到站点页面，但仍可联网。</p>
+    ${flash}
+    <p>${st}</p>
+    ${cards}
+    <div class="pager">
+      <button class="btn ghost small" ${page <= 1 ? 'disabled' : ''} data-hpg="${page - 1}">上一页</button>
+      <span class="mini">第 ${page} 页</span>
+      <button class="btn ghost small" ${d.hasMore ? '' : 'disabled'} data-hpg="${page + 1}">下一页</button>
+    </div>`;
+  mountMd();
+  $app.querySelectorAll('[data-hst]').forEach(b => b.onclick = () => { HST = b.dataset.hst; viewHomes(1); });
+  $app.querySelectorAll('[data-hpg]').forEach(b => b.onclick = () => viewHomes(Number(b.dataset.hpg)));
+  $app.querySelectorAll('[data-hok]').forEach(b => b.onclick = async () => {
+    try { await req('/homes/review', { user_id: b.dataset.hok, approve: true }); setFlash('已发布。'); viewHomes(page); }
+    catch (e) { siteAlert(e.message); }
+  });
+  $app.querySelectorAll('[data-hno]').forEach(b => b.onclick = async () => {
+    const reason = await sitePrompt('退回原因（会给用户看，可留空）：', { value: '' });
+    if (reason === null) return;
+    try { await req('/homes/review', { user_id: b.dataset.hno, approve: false, reason }); setFlash('已退回。'); viewHomes(page); }
+    catch (e) { siteAlert(e.message); }
+  });
+  $app.querySelectorAll('[data-hdel]').forEach(b => b.onclick = async () => {
+    if (!(await siteConfirm('删除这个用户的主页和图片？', { danger: true, okText: '删除' }))) return;
+    try { await req('/homes/delete', { user_id: b.dataset.hdel }); setFlash('已删除。'); viewHomes(page); }
+    catch (e) { siteAlert(e.message); }
+  });
+}
+
+/* ---------------- 站点设置 ---------------- */
+async function viewSettings() {
+  const d = await req('/config');
+  const c = d.config;
+  const s = d.stats || { optional: { n: 0, mx: 0, sum: 0 }, required: { n: 0, mx: 0, sum: 0 }, fixed: { n: 0, mx: 0, sum: 0 } };
+  $app.innerHTML = `
+    <h1>站点设置</h1>
+    ${flash}
+    <p class="muted">改完点保存，立刻生效（前台刷新页面就能看到）。</p>
+    <form id="cfg">
+      <label>首页公告（留空 = 不显示）</label>
+      <textarea id="notice" rows="3" maxlength="200" placeholder="例如：本周六 22:00–24:00 维护，期间无法登录。">${esc(c.notice)}</textarea>
+      <div class="switches">
+        <label><input type="checkbox" id="open" ${c.registration_open === '1' ? 'checked' : ''}> 允许新用户注册</label>
+        <label><input type="checkbox" id="inv" ${c.invite_required === '1' ? 'checked' : ''}> 新用户必须凭邀请码</label>
+      </div>
+      <p class="mini">关掉注册后老用户照常登录；关掉邀请码要求后任何人都能注册（建议只在拉人阶段短暂打开）。</p>
+
+      <label>紧急求助提醒邮箱 <small class="muted">（逗号分隔，最多 5 个；留空 = 只在后台提示）</small></label>
+      <input type="text" id="crisis_mail" value="${esc(c.crisis_alert_email || '')}" placeholder="you@example.com">
+      <p class="mini">有人发自杀/自伤相关内容时，会立刻把内容摘要发到这个邮箱（需要配 RESEND_API_KEY）；后台「紧急求助」页始终有记录。</p>
+
+      <label>建群消耗鱼板币 <small class="muted">（0 = 免费）</small></label>
+      <input type="number" id="group_cost" min="0" max="999" value="${esc(c.group_create_cost ?? '5')}">
+      <p class="mini">用户在聊天页「建群」时从余额里扣这么多 🍥。不设够就建不了群，改了立刻生效。</p>
+
+      <div class="gbtns"><button class="btn">保存</button></div>
+      <div class="err" id="se"></div>
+    </form>`;
+
+  $app.querySelector('#cfg').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await req('/config', {
+        notice: $app.querySelector('#notice').value.trim(),
+        registration_open: $app.querySelector('#open').checked,
+        invite_required: $app.querySelector('#inv').checked,
+        crisis_alert_email: $app.querySelector('#crisis_mail').value.trim(),
+        group_create_cost: Number($app.querySelector('#group_cost').value),
+      });
+      setFlash('设置已保存。');
+      viewSettings();
+    } catch (err) { $app.querySelector('#se').textContent = err.message; }
+  };
+}
+
+/* ---------------- 操作日志 ---------------- */
+async function viewAudit() {
+  const d = await req('/audit?page=' + AP);
+  $app.innerHTML = `
+    <h1>操作日志</h1>
+    <p class="muted">共 ${d.total} 条，最新的在上面。</p>
+    <table class="utable">
+      <thead><tr><th>时间</th><th>操作</th><th>对象</th><th>操作人</th></tr></thead>
+      <tbody>
+      ${d.items.map(r => `<tr>
+        <td class="mini">${fmt(r.created_at)}</td>
+        <td>${esc(r.text)}</td>
+        <td class="mini">${esc(String(r.target || '—').slice(0, 90))}</td>
+        <td class="mini">${esc(r.actor_id || '—')}</td>
+      </tr>`).join('') || '<tr><td colspan="4" class="muted">还没有记录。</td></tr>'}
+      </tbody>
+    </table>
+    ${pager(d.page, d.pages, n => { AP = n; viewAudit(); })}`;
+  bindPager();
+}
+
+/* ---------------- 运维：错误记录 + 过期数据清理 ---------------- */
+// 两个都放一页：它们回答的是同一类问题「这台机器现在健不健康」。
+// 错误记录只读（删是次要动作，放在按钮上）；清理先预演再执行。
+const OPF = { sort: 'last', days: 0, open: '' };
+async function viewOps() {
+  const q = new URLSearchParams({ sort: OPF.sort });
+  if (OPF.days) q.set('days', String(OPF.days));
+  const [e, c] = await Promise.all([req('/errors?' + q), req('/cleanup')]);
+  const errRows = e.error
+    ? `<p class="err">读不到 error_log：${esc(e.error)}</p>
+       <p class="muted">多半是这张表的迁移没跑过。在项目目录跑：<code>node scripts\\migrate.mjs --persist .wrangler-v031</code></p>`
+    : (e.errors.length
+      ? e.errors.map(x => {
+        const st = x.stack ? String(x.stack).split('\n').slice(0, 4).map(s => s.trim()).join('\n') : '';
+        const open = OPF.open === x.hash;
+        return `<div class="postadm">
+          <div class="mini"><b>${x.count === 1 ? '1 次' : '×' + x.count}</b> ·
+            <code>${esc(x.method)} ${esc(x.path)}</code> ·
+            最近 ${fmt(x.last_at)} · 首次 ${fmt(x.first_at)}${x.user_id ? ' · 用户 ' + esc(String(x.user_id).slice(0, 12)) : ''}</div>
+          <div class="postadm-body err-msg">${esc(x.msg)}</div>
+          ${open && st ? `<pre class="err-stack">${esc(st)}</pre>` : ''}
+          <div class="row">
+            <button class="btn ghost small" data-erropen="${x.hash}">${open ? '收起堆栈' : '看堆栈'}</button>
+            <button class="btn ghost small" data-errone="${x.hash}">删这条</button>
+          </div>
+        </div>`;
+      }).join('')
+      : '<p class="muted">没有错误记录，很干净。</p>');
+
+  const rules = c.rules || [];
+  $app.innerHTML = `
+    <h1>运维</h1>
+    ${flash}
+    <div class="callout ${(e.total || 0) ? 'bad' : 'good'}">
+      错误记录 <b>${e.total || 0}</b> 条，累计触发 <b>${e.hits || 0}</b> 次。
+      ${(e.total || 0) ? '先看下面的列表定位，再决定要不要清。' : '没有异常。'}
+    </div>
+
+    <h2>错误记录</h2>
+    <p class="muted">线上 500 / 未捕获异常都在这里，同一个错误自动合并成一条并累加次数（指纹 = 方法 + 路径 + 错误消息）。保留 30 天，之后由下面的清理删掉。</p>
+    <div class="row" style="max-width:420px">
+      <div><label>排序</label>
+        <select id="esort">
+          <option value="last"${OPF.sort === 'last' ? ' selected' : ''}>按最近一次</option>
+          <option value="count"${OPF.sort === 'count' ? ' selected' : ''}>按触发次数</option>
+        </select>
+      </div>
+      <div><label>只看最近</label>
+        <select id="edays">
+          <option value="0"${!OPF.days ? ' selected' : ''}>全部</option>
+          <option value="1"${OPF.days === 1 ? ' selected' : ''}>24 小时</option>
+          <option value="7"${OPF.days === 7 ? ' selected' : ''}>7 天</option>
+          <option value="30"${OPF.days === 30 ? ' selected' : ''}>30 天</option>
+        </select>
+      </div>
+    </div>
+    <div>${errRows}</div>
+    ${(e.total || 0) ? `<div class="row">
+      <button class="btn ghost" id="errstale">删掉超过 30 天的</button>
+      <button class="btn danger" id="errall">全部清空</button>
+    </div>` : ''}
+
+    <h2>过期数据清理</h2>
+    <p class="muted">定时任务每天 04:23 自动跑一遍（下面的数字是「现在跑会删多少行」的预演，不是只读快照）。手动执行前先看清楚。</p>
+    <div class="utable-wrap">
+    <table class="utable">
+      <thead><tr><th>会动多少行</th><th>清理项</th><th>表</th><th>说明</th></tr></thead>
+      <tbody>
+      ${rules.map(r => `<tr>
+        <td class="mini">${r.error ? '—' : r.affected}</td>
+        <td>${esc(r.label)}</td>
+        <td class="mini"><code>${esc(r.table)}</code></td>
+        <td class="mini">${r.error ? `<span class="err">${esc(r.error)}</span>` : esc(r.note)}</td>
+      </tr>`).join('') || '<tr><td colspan="4" class="muted">没有清理规则。</td></tr>'}
+      </tbody>
+    </table>
+    </div>
+    <p class="muted">预演合计会动 <b>${c.total || 0}</b> 行。删除不可逆，但只删「已过期」的：通过过的准入卷记录永远保留（否则有人进不了站）。</p>
+    <div class="row">
+      <button class="btn ghost" id="clnagain">重新预演</button>
+      <button class="btn" id="clnrun">真跑一遍</button>
+    </div>`;
+
+  const $ = s => $app.querySelector(s);
+  $('#esort').onchange = ev => { OPF.sort = ev.target.value; viewOps(); };
+  $('#edays').onchange = ev => { OPF.days = Number(ev.target.value); viewOps(); };
+  $app.querySelectorAll('[data-erropen]').forEach(b => b.onclick = () => {
+    OPF.open = OPF.open === b.dataset.erropen ? '' : b.dataset.erropen;
+    viewOps();
+  });
+  $app.querySelectorAll('[data-errone]').forEach(b => b.onclick = async () => {
+    await req('/errors/clear', { hashes: [b.dataset.errone] });
+    setFlash('删掉了一条错误记录。');
+    viewOps();
+  });
+  if ($('#errstale')) $('#errstale').onclick = async () => {
+    const r = await req('/errors/clear', {});
+    setFlash(`删掉 ${r.deleted} 条超过 30 天没再出现的记录。`);
+    viewOps();
+  };
+  if ($('#errall')) $('#errall').onclick = async () => {
+    if (!confirm('清空全部错误记录？删了就找不回来了。')) return;
+    const r = await req('/errors/clear', { all: true });
+    setFlash(`清空了 ${r.deleted} 条错误记录。`);
+    viewOps();
+  };
+  if ($('#clnagain')) $('#clnagain').onclick = () => viewOps();
+  if ($('#clnrun')) $('#clnrun').onclick = async () => {
+    if (!confirm('真删这些过期数据？删除不可逆。')) return;
+    const r = await req('/cleanup', { dryRun: false });
+    setFlash(`清理完成，共删/更新 ${r.total} 行。`);
+    viewOps();
+  };
+}
+
+/* ---------------- 广场帖子 ---------------- */
+let PF = 1;
+let PB = '';            // 按板块筛选，空串 = 全部
+async function viewPosts(page = 1) {
+  PF = page;
+  const d = await req('/posts?page=' + page + (PB ? '&board=' + encodeURIComponent(PB) : ''));
+  $app.innerHTML = `<h1>广场帖子（${d.total}）</h1>
+    ${flash}
+    <p class="muted">广场帖子不预先审核，发出来就可见；这里定期巡查，违规的点「下架」直接删除（配图一起删）。账号被封禁的人，帖子不会出现在前台。</p>
+    <div class="row" style="max-width:340px">
+      <div><label>按岛筛选</label>
+        <select id="pboard">
+          <option value="">全部岛</option>
+          ${(d.boards || []).map(b => `<option value="${b.key}"${d.board === b.key ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="posts-admin">
+      ${d.posts.map(p => `<div class="postadm">
+        <div class="mini">${esc(p.nickname || '未命名')} · ${esc(p.email || '')} · ${p.boardName ? `<b>${esc(p.boardName)}</b> · ` : '<b>未选岛</b> · '}${fmt(p.created_at)}${p.ustatus !== 'active' ? ` · <b>${UT[p.ustatus] || esc(p.ustatus)}</b>` : ''}</div>
+        <div class="postadm-body">${esc(p.content)}</div>
+        ${p.images && p.images.length ? `<div class="admin-imgs">${p.images.map(im => `<a class="admin-img" href="${esc(im.url)}" target="_blank" rel="noopener"><img src="${esc(im.url)}" alt="帖子配图" loading="lazy"><i>配图</i></a>`).join('')}</div>` : ''}
+        ${p.files && p.files.length ? `<div class="admin-files">${p.files.map(f => `<a class="admin-file" href="${esc(f.url)}" target="_blank" rel="noopener">附件 · ${esc(f.name)}（${Math.round(f.size / 1024)} KB）</a>`).join('')}</div>` : ''}
+        <button class="btn danger small" data-pdel="${p.id}">下架</button>
+      </div>`).join('') || '<p class="muted">这个岛还没有帖子。</p>'}
+    </div>
+    ${pager(d.page, d.pages, viewPosts)}`;
+  bindPager(n => { PF = n; viewPosts(n); });
+  $app.querySelector('#pboard').onchange = e => { PB = e.target.value; viewPosts(1); };
+  $app.querySelectorAll('[data-pdel]').forEach(b => b.onclick = async () => {
+    if (!(await siteConfirm('删除这条帖子？', { danger: true, okText: '删除' }))) return;
+    await req('/posts/delete', { id: b.dataset.pdel });
+    setFlash('帖子已删除'); await viewPosts(PF);
+  });
+}
+
+/* ---------------- 紧急求助 ---------------- */
+let CF = { state: 'open', page: 1 };
+async function viewCrisis(page = CF.page) {
+  CF.page = page;
+  const d = await req('/crisis?state=' + encodeURIComponent(CF.state) + '&page=' + page);
+  const SRC = { board: '发在求助版', keyword: '正文命中关键词' };
+  $app.innerHTML = `<h1>紧急求助（待处理 ${d.open}）</h1>
+    ${flash}
+    <p class="muted">发在「紧急求助」版、或别的版正文里出现自杀/自伤说法的帖子会自动落进来；这类帖子只有发帖人和管理员能看。</p>
+    <div class="callout bad"><b>处理顺序</b>：① 先站内私信或邮件找到人，确认真实处境、现在是否安全；② 把 <a href="tel:12356">12356</a>、<a href="tel:01082951332">010-82951332</a>、<a href="tel:4001619995">400-161-9995</a>、120 / 110 再给一次；③ 不要答应「替你保密、不告诉任何人」。对方明确在危急中又联系不上，就报警。</div>
+    <div class="filters">
+      <select id="cst">
+        <option value="open"${CF.state === 'open' ? ' selected' : ''}>待处理 ${d.open}</option>
+        <option value="handled"${CF.state === 'handled' ? ' selected' : ''}>已处理 ${d.handled}</option>
+        <option value="all"${CF.state === 'all' ? ' selected' : ''}>全部 ${d.open + d.handled}</option>
+      </select>
+    </div>
+    <div class="crisis-list">
+      ${d.items.map(it => `<div class="crisis-item ${it.state}">
+        <div class="mini"><b>${it.state === 'open' ? '待处理' : '已处理'}</b> ·
+          ${esc(SRC[it.source] || it.source)} ·
+          ${esc(it.nickname)}${it.uid ? ` · UID ${esc(it.uid)}` : ''}${it.city ? ' · ' + esc(it.city) : ''}
+          ${it.email ? ` · <a href="mailto:${esc(it.email)}">${esc(it.email)}</a>` : ''} · ${fmt(it.created_at)}</div>
+        <div class="crisis-body">${it.deleted ? '<i>帖子已被删除</i>' : esc(it.content)}</div>
+        <div class="crisis-acts">
+          <input id="cn-${it.id}" placeholder="处理备注（只有管理员看得到）" value="${esc(it.note)}">
+          ${it.state === 'open'
+            ? `<button class="btn small" data-ch="${it.id}" data-act="handled">标记已处理</button>`
+            : `<button class="btn ghost small" data-ch="${it.id}" data-act="reopen">重新打开</button>`}
+          ${it.uid ? `<a class="btn ghost small" href="/#/Number/${esc(it.uid)}" target="_blank" rel="noopener">看主页</a>` : ''}
+        </div>
+      </div>`).join('') || '<p class="muted">没有符合条件的告警。</p>'}
+    </div>
+    ${pager(d.page, d.pages, n => viewCrisis(n))}`;
+  bindPager(n => viewCrisis(n));
+  $app.querySelector('#cst').onchange = e => { CF.state = e.target.value; CF.page = 1; viewCrisis(1); };
+  $app.querySelectorAll('[data-ch]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.ch;
+    const note = ($app.querySelector('#cn-' + id)?.value || '').trim();
+    try {
+      await req('/crisis/handle', { id, action: b.dataset.act === 'reopen' ? 'reopen' : 'handled', note });
+      setFlash(b.dataset.act === 'reopen' ? '已重新打开。' : '已标记处理。');
+      await viewCrisis(CF.page);
+    } catch (e) { siteAlert(e.message); }
+  });
+}
+
+/* ---------------- 工单 ---------------- */
+const TKC = { feedback: '反馈', bug: '故障上报', appeal: '申诉', suggest: '建议', other: '其他' };
+const TKS = { open: '待处理', working: '处理中', resolved: '已解决', closed: '已关闭' };
+let TKF = { status: 'open', q: '', page: 1 };
+let TKD = null;   // 正在看的工单 id
+
+// 工单回复配图：选择 → 压缩到 500KB 内 → base64，最多 3 张（和前台同一个口径）
+function tkCompressImage(file, maxSide, quality) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      res(c.toDataURL('image/jpeg', quality).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('这张图读不出来')); };
+    img.src = url;
+  });
+}
+function tkImagePicker(imgsBox, pickBtn) {
+  const list = [];
+  const render = () => {
+    imgsBox.hidden = !list.length;
+    imgsBox.innerHTML = list.map((im, i) => `<span class="tn-img">
+      <img src="data:${im.type};base64,${im.data}" alt="配图 ${i + 1}">
+      <button type="button" class="tn-img-del" data-del="${i}" aria-label="删掉这张图">×</button></span>`).join('');
+    imgsBox.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { list.splice(Number(b.dataset.del), 1); render(); });
+  };
+  pickBtn.onclick = () => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+    inp.onchange = async () => {
+      for (const f of [...(inp.files || [])]) {
+        if (list.length >= 3) { siteAlert('最多 3 张配图'); break; }
+        try {
+          let data = '';
+          for (const [side, q] of [[1100, 0.8], [900, 0.7], [720, 0.6], [560, 0.5]]) {
+            data = await tkCompressImage(f, side, q);
+            if (data.length <= 650000) break;
+          }
+          list.push({ type: 'image/jpeg', data });
+        } catch (e) { siteAlert(e.message); }
+      }
+      render();
+    };
+    inp.click();
+  };
+  return { list, render };
+}
+
+async function viewTickets() {
+  if (TKD) return viewTicketDetail();
+  const qs = new URLSearchParams({ status: TKF.status, page: TKF.page });
+  if (TKF.q) qs.set('q', TKF.q);
+  const d = await req('/tickets?' + qs.toString());
+  const stChips = [['open', '待处理'], ['working', '处理中'], ['resolved', '已解决'], ['closed', '已关闭'], ['all', '全部']];
+  $app.innerHTML = `<h1>工单（进行中 ${(d.counts.open || 0) + (d.counts.working || 0)}）</h1>
+    ${flash}
+    <p class="muted">用户在前台「工单」页提交反馈 / 故障 / 申诉 / 建议。回复会默认把「待处理」推进到「处理中」；回复和状态改动都记在「日志」里。</p>
+    <div class="filters">
+      ${stChips.map(([k, t]) => `<button class="chip ${TKF.status === k ? 'on' : ''}" data-tkst="${k}">${t}${k !== 'all' ? ' ' + (d.counts[k] || 0) : ''}</button>`).join('')}
+      <input id="tkq" placeholder="搜标题 / 昵称 / 邮箱" value="${esc(TKF.q)}" style="min-width:220px">
+    </div>
+    <div class="posts-admin">${d.items.map(t => `<div class="postadm">
+      <div class="mini"><b>${esc(t.nickname || '未知用户')}</b>${t.email ? ' · ' + esc(t.email) : ''}${t.uid ? ' · UID ' + esc(t.uid) : ''} · ${esc(TKC[t.category] || t.category)} · 更新于 ${fmt(t.updated_at)} · 管理员回复 ${t.replies || 0} 条${t.blocked ? ' · <span class="pill off">已禁工单</span>' : ''}</div>
+      <div class="postadm-body"><b>${esc(t.title)}</b> <span class="pill ${t.status === 'open' ? 'pending' : t.status === 'resolved' ? 'active' : ''}">${TKS[t.status] || t.status}</span></div>
+      <button class="btn small" data-tk="${t.id}">打开处理</button>
+    </div>`).join('') || '<p class="muted">没有符合条件的工单。</p>'}</div>
+    ${pager(d.page, d.pages, n => { TKF.page = n; viewTickets(); })}`;
+  bindPager(n => { TKF.page = n; viewTickets(); });
+  $app.querySelectorAll('[data-tkst]').forEach(b => b.onclick = () => { TKF.status = b.dataset.tkst; TKF.page = 1; viewTickets(); });
+  let timer;
+  $app.querySelector('#tkq').oninput = e => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { TKF.q = e.target.value.trim(); TKF.page = 1; viewTickets(); }, 350);
+  };
+  $app.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { TKD = b.dataset.tk; viewTickets(); });
+}
+
+async function viewTicketDetail() {
+  const d = await req('/ticket?id=' + encodeURIComponent(TKD));
+  const t = d.ticket;
+  const whoOf = m => m.author_type === 'admin' ? '管理员 ' + esc(String(m.author_id || '').replace(/^admin:/, '')) : '用户';
+  $app.innerHTML = `
+    <p><button class="linkbtn" id="tkback">← 返回工单列表</button></p>
+    <h1>${esc(t.title)}</h1>
+    ${flash}
+    <p class="mini">${t.nickname ? esc(t.nickname) : '未知用户'}${t.email ? ` · <a href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : ''}${t.uid ? ` · <a href="/#/Number/${esc(t.uid)}" target="_blank" rel="noopener">UID ${esc(t.uid)}</a>` : ''} · ${esc(TKC[t.category] || t.category)} · ${esc(TKS[t.status] || t.status)} · 提交于 ${fmt(t.created_at)}${t.handled_at ? ' · 处理于 ' + fmt(t.handled_at) : ''}</p>
+    <div class="ticket-thread">${d.messages.map(m => `<div class="tmsg ${m.author_type}">
+      <div class="tm-head">${whoOf(m)} · ${fmt(m.created_at)}</div>
+      <div class="tm-body">${esc(m.body)}</div>
+      ${m.images && m.images.length ? `<div class="tm-imgs">${m.images.map(im => `<a class="tk-shot" href="${esc(im.url)}" target="_blank" rel="noopener"><img src="${esc(im.url)}" alt="工单配图" loading="lazy"></a>`).join('')}</div>` : ''}
+    </div>`).join('')}</div>
+    <div class="postadm" style="margin-top:14px">
+      <div class="mini">工单权限：${t.block && t.block.active ? `<b class="err">已禁止</b>${t.block.permanent ? '（永久）' : `（到 ${fmt(t.block.until)}）`}` : '正常（可提交 / 回复）'}${t.blocked_by ? ` · 操作人 ${esc(t.blocked_by)} · ${fmt(t.blocked_at)}` : ''}</div>
+      <div class="filters" style="margin:8px 0 0">
+        <select id="tkblockdays">
+          <option value="7">禁止 7 天</option>
+          <option value="30">禁止 30 天</option>
+          <option value="forever">永久禁止</option>
+        </select>
+        <button class="btn danger small" id="tkblock">禁止该用户再发工单</button>
+        ${t.block && t.block.active ? '<button class="btn ghost small" id="tkunblock">恢复接收工单</button>' : ''}
+      </div>
+    </div>
+    <div class="postadm" style="margin-top:16px">
+      <div class="mini">回复（当前状态：${TKS[t.status]}）</div>
+      <textarea id="tkr" maxlength="2000" placeholder="回复用户（2000 字内）；可以配图说明"></textarea>
+      <div class="tn-imgs" id="tkrimgs" hidden></div>
+      <div class="filters" style="margin:10px 0 0">
+        <button type="button" class="btn ghost small" id="tkpick">＋ 配图</button>
+        <select id="tkstatus">
+          <option value="">状态不变（${esc(TKS[t.status] || t.status)}）</option>
+          ${Object.entries(TKS).filter(([k]) => k !== t.status).map(([k, v]) => `<option value="${k}">改为「${v}」</option>`).join('')}
+        </select>
+        <button class="btn small" id="tksend">发送回复</button>
+      </div>
+    </div>`;
+  const picker = tkImagePicker($app.querySelector('#tkrimgs'), $app.querySelector('#tkpick'));
+  $app.querySelector('#tkback').onclick = () => { TKD = null; viewTickets(); };
+  $app.querySelector('#tkblock').onclick = async () => {
+    const days = $app.querySelector('#tkblockdays').value;
+    const label = days === 'forever' ? '永久' : days + ' 天';
+    if (!(await siteConfirm(`禁止 ${t.nickname || '该用户'} 再发工单（${label}）？已有工单仍可查看；这段时间对方不能新建工单、不能回复。`, { danger: true, okText: '禁止' }))) return;
+    try {
+      await req('/tickets/block', { id: TKD, action: 'block', days });
+      flash = '<div class="callout good">已禁止该用户发工单。</div>';
+      await viewTicketDetail();
+    } catch (e) { siteAlert(e.message); }
+  };
+  const un = $app.querySelector('#tkunblock');
+  if (un) un.onclick = async () => {
+    if (!(await siteConfirm('恢复这个用户发工单？', { okText: '恢复' }))) return;
+    try {
+      await req('/tickets/block', { id: TKD, action: 'unblock' });
+      flash = '<div class="callout good">已恢复接收工单。</div>';
+      await viewTicketDetail();
+    } catch (e) { siteAlert(e.message); }
+  };
+  $app.querySelector('#tksend').onclick = async () => {
+    const body = $app.querySelector('#tkr').value.trim();
+    if (!body) return siteAlert('写点内容再发');
+    const status = $app.querySelector('#tkstatus').value;
+    try {
+      await req('/tickets/reply', { id: TKD, body, images: picker.list, ...(status ? { status } : {}) });
+      flash = '<div class="callout good">已回复，用户那边会看到未读角标。</div>';
+      await viewTicketDetail();
+    } catch (e) { siteAlert(e.message); }
+  };
+}
+
+/* ---------------- 纪念墙 ---------------- */
+let MEMED = null;
+let MEMPHOTO = '';          // 纪念表单里当前的照片 id（空 = 没有照片）
+async function viewMemorials() {
+  const d = await req('/memorials');
+  const items = d.items || [];
+  const cur = MEMED ? items.find(x => x.id === MEMED) : null;
+  MEMPHOTO = cur ? (cur.photo || '') : '';
+  $app.innerHTML = `
+    <h1>纪念墙（${items.length}）</h1>
+    ${flash}
+    <p class="muted">前台 <a href="/memorial.html" target="_blank">/memorial.html</a> 只显示「显示」的条目，按排序从小到大；内容只在这里维护。照片可选，会显示在姓名旁边。</p>
+    <table class="utable">
+      <thead><tr><th>排序</th><th>照片</th><th>姓名</th><th>生卒年</th><th>城市</th><th>显示</th><th>操作</th></tr></thead>
+      <tbody>
+      ${items.map(x => `<tr>
+        <td class="mini">${x.sort}</td>
+        <td>${x.photoUrl ? `<img class="mem-thumb" src="${x.photoUrl}" alt="">` : '<span class="mini">—</span>'}</td>
+        <td>${esc(x.name)}</td>
+        <td class="mini">${esc(x.years || '—')}</td>
+        <td class="mini">${esc(x.city || '—')}</td>
+        <td>${x.visible ? '显示' : '隐藏'}</td>
+        <td><button class="btn ghost small" data-med="${x.id}">编辑</button>
+            <button class="btn danger small" data-mdel="${x.id}">删除</button></td>
+      </tr>`).join('') || '<tr><td colspan="7" class="muted">还没有纪念条目。</td></tr>'}
+      </tbody>
+    </table>
+    <h2>${cur ? '编辑：' + esc(cur.name) : '新增纪念'}</h2>
+    <form id="mf">
+      <div class="row">
+        <div><label>姓名</label><input type="text" id="mn" maxlength="40" value="${esc(cur ? cur.name : '')}"></div>
+        <div><label>生卒年（可精确到年月日，不限年份）</label><input type="text" id="my" maxlength="80" placeholder="如 1945年8月24日—1992年7月6日，今年离开的照实写" value="${esc(cur ? cur.years : '')}"></div>
+      </div>
+      <div class="row">
+        <div><label>城市</label><input type="text" id="mc" maxlength="20" value="${esc(cur ? cur.city : '')}"></div>
+        <div><label>排序（小的在前）</label><input type="text" id="ms" value="${cur ? cur.sort : 0}"></div>
+      </div>
+      <label>照片 <small class="muted">（可选，显示在姓名旁；会自动压到 900px 内）</small></label>
+      <div class="imgrow">
+        <input type="file" id="mimg" accept="image/png,image/jpeg,image/webp" hidden>
+        <button type="button" class="btn ghost small" id="mpick">选择照片</button>
+        <button type="button" class="btn ghost small" id="mclear" ${cur && cur.photoUrl ? '' : 'hidden'}>删除照片</button>
+        <img id="mprev" class="qimg prev" ${cur && cur.photoUrl ? `src="${cur.photoUrl}"` : 'hidden'} alt="纪念照片预览">
+      </div>
+      <label>纪念语</label>
+      <textarea id="mnote" maxlength="600" rows="4">${esc(cur ? cur.note : '')}</textarea>
+      <div class="check"><input type="checkbox" id="mv" ${cur ? (cur.visible ? 'checked' : '') : 'checked'}> <span>在前台显示</span></div>
+      <div class="err" id="me"></div>
+      <button class="btn" type="submit">${cur ? '保存修改' : '添加'}</button>
+      ${cur ? '<button class="btn ghost" type="button" id="mreset">取消编辑</button>' : ''}
+    </form>`;
+
+  const mprev = $app.querySelector('#mprev'), mclear = $app.querySelector('#mclear'), mimg = $app.querySelector('#mimg');
+  const showPhoto = url => {
+    mprev.hidden = !url;
+    if (url) mprev.src = url; else mprev.removeAttribute('src');
+    mclear.hidden = !url;
+  };
+  $app.querySelector('#mpick').onclick = () => mimg.click();
+  mimg.onchange = () => {
+    const f = mimg.files && mimg.files[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const im = new Image();
+    im.onload = async () => {
+      const max = 900;
+      const sc = Math.min(1, max / Math.max(im.width, im.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(im.width * sc));
+      cv.height = Math.max(1, Math.round(im.height * sc));
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      try {
+        const up = await req('/memorial-img', { data: cv.toDataURL('image/jpeg', 0.82) });
+        MEMPHOTO = up.id;
+        showPhoto(up.url);
+        $app.querySelector('#me').textContent = '';
+      } catch (e) { $app.querySelector('#me').textContent = e.message; }
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); siteAlert('这张图片读不出来，换一张试试'); };
+    im.src = url;
+  };
+  mclear.onclick = () => { MEMPHOTO = ''; mimg.value = ''; showPhoto(''); };
+
+  $app.querySelectorAll('[data-med]').forEach(b => b.onclick = () => { MEMED = b.dataset.med; viewMemorials(); });
+  $app.querySelectorAll('[data-mdel]').forEach(b => b.onclick = async () => {
+    if (!(await siteConfirm('删除这条纪念？', { danger: true, okText: '删除' }))) return;
+    await req('/memorials/delete', { id: b.dataset.mdel });
+    if (MEMED === b.dataset.mdel) MEMED = null;
+    setFlash('纪念已删除'); viewMemorials();
+  });
+  if ($app.querySelector('#mreset')) $app.querySelector('#mreset').onclick = () => { MEMED = null; viewMemorials(); };
+  $app.querySelector('#mf').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await req('/memorials/save', {
+        id: cur ? cur.id : '',
+        name: $app.querySelector('#mn').value,
+        years: $app.querySelector('#my').value,
+        city: $app.querySelector('#mc').value,
+        sort: Number($app.querySelector('#ms').value) || 0,
+        note: $app.querySelector('#mnote').value,
+        photo: MEMPHOTO,
+        visible: $app.querySelector('#mv').checked ? 1 : 0,
+      });
+      MEMED = null; MEMPHOTO = '';
+      setFlash(cur ? '纪念已更新。' : '纪念已添加。');
+      viewMemorials();
+    } catch (err) { $app.querySelector('#me').textContent = err.message; }
+  };
+}
+
+/* ---------------- 管理员账号 ---------------- */
+async function viewAccount() {
+  const d = await req('/admins');
+  const myLevel = d.myLevel;
+  const viaText = d.via === 'password' ? '后台账号密码' : (d.via === 'access' ? 'Cloudflare Access' : '本地开发（测试头）');
+  $app.innerHTML = `
+    <h1>账号</h1>
+    ${flash}
+    <p class="muted">后台账号和站内用户是两套东西：站内账号不能进后台，后台账号也不能当前台用户用。</p>
+    <p>当前登录：<b>${esc(d.me)}</b> <span class="lvl lv${myLevel}">${myLevel} ${esc(d.myRoleName)}</span> <span class="mini">（${viaText}）</span></p>
+
+    <h2>管理员列表</h2>
+    <table class="utable">
+      <thead><tr><th>用户名</th><th>等级</th><th>创建时间</th><th>最近登录</th><th>操作</th></tr></thead>
+      <tbody>
+      ${d.admins.map(a => {
+        const me2 = a.username === d.me;
+        // 能不能动这个人，后端说了不算——前端也按同一套规则算一遍，决定画不画控件。
+        // 真正拦得住的是后端（/admins/level 与 /admins/delete），这里只是别给无效按钮。
+        const editable = !me2 && (myLevel === 0 ? true : a.level > myLevel);
+        const lvlSelect = editable
+          ? `<select class="lvsel" data-alvl="${a.id}">${d.roles
+              .filter(r => r.level <= myLevel && r.level >= 0)
+              .map(r => `<option value="${r.level}"${r.level === a.level ? ' selected' : ''}>${r.level} ${esc(r.name)}</option>`).join('')}</select>`
+          : `<span class="lvl lv${a.level}" title="等级 ${a.level}">${a.level} ${esc(a.roleName)}</span>`;
+        return `<tr>
+        <td>${esc(a.username)}${me2 ? ' <span class="mini">（我）</span>' : ''}${a.disabled ? ' <span class="mini">已停用</span>' : ''}</td>
+        <td>${lvlSelect}</td>
+        <td class="mini">${fmt(a.created_at)}</td>
+        <td class="mini">${a.last_login_at ? fmt(a.last_login_at) : '—'}</td>
+        <td>${editable ? `<button class="btn danger small" data-adel="${a.id}">删除</button>`
+          : (me2 ? '<span class="mini">—</span>' : `<span class="mini">${esc(a.roleName)} 动不了</span>`)}</td>
+      </tr>`; }).join('') || '<tr><td colspan="5" class="muted">还没有管理员。</td></tr>'}
+      </tbody>
+    </table>
+
+    <h2>权限等级</h2>
+    <p class="muted">数字越小权限越大。只能创建等级比自己低的账号；root 能管所有人，superadmin 能管 admin / review。</p>
+    <table class="utable">
+      <thead><tr><th>等级</th><th>角色</th><th>说明</th></tr></thead>
+      <tbody>${d.roles.map(r => `<tr>
+        <td>${r.level}</td>
+        <td><span class="lvl lv${r.level}">${esc(r.name)}</span> <span class="mini">${r.role}</span></td>
+        <td class="mini">${esc(r.note)}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+
+    ${canDo('admin.manage') ? `
+    <h2>添加管理员</h2>
+    <form id="af" class="box">
+      <label>用户名</label>
+      <input type="text" id="an" maxlength="32" autocomplete="off" placeholder="3–32 位，字母开头">
+      <label>密码</label>
+      <input type="password" id="ap" maxlength="200" autocomplete="new-password" placeholder="至少 10 位">
+      <label>再输一次密码</label>
+      <input type="password" id="ap2" maxlength="200" autocomplete="new-password">
+      <label>等级</label>
+      <select id="al">${d.roles.filter(r => r.level > myLevel).map(r =>
+        `<option value="${r.level}"${r.level === 3 ? ' selected' : ''}>${r.level} ${esc(r.name)}（${r.level === 3 ? '默认' : esc(r.note)}）</option>`).join('')}</select>
+      <div class="err" id="ae"></div>
+      <button class="btn" type="submit">添加</button>
+    </form>` : `
+    <h2>添加管理员</h2>
+    <p class="muted">你的等级（${myLevel} ${esc(ME.roleName)}）没有账号管理权限，只能查看列表。</p>`}
+
+    <h2>改我的密码</h2>
+    <form id="pf" class="box">
+      <label>现在的密码</label>
+      <input type="password" id="po" maxlength="200" autocomplete="current-password">
+      <label>新密码</label>
+      <input type="password" id="pn" maxlength="200" autocomplete="new-password" placeholder="至少 10 位">
+      <label>再输一次新密码</label>
+      <input type="password" id="pn2" maxlength="200" autocomplete="new-password">
+      <p class="mini">改完会退出其它设备上的后台登录，当前这个保留。</p>
+      <div class="err" id="pe"></div>
+      <button class="btn" type="submit">改密码</button>
+    </form>`;
+
+  // 改等级：下拉一改就提交，带确认；失败把下拉恢复原值
+  $app.querySelectorAll('[data-alvl]').forEach(sel => {
+    const before = sel.value;
+    sel.dataset.before = before;
+    sel.onchange = async () => {
+      const name = sel.closest('tr').querySelector('td').textContent.trim();
+      if (!(await siteConfirm(`把「${name}」的等级改成 ${sel.value}？对方的登录会立即失效。`, { okText: '改等级' }))) {
+        sel.value = sel.dataset.before; return;
+      }
+      try {
+        await req('/admins/level', { id: sel.dataset.alvl, level: Number(sel.value) });
+        setFlash('等级已更新。'); viewAccount();
+      } catch (e) { sel.value = sel.dataset.before; siteAlert(e.message); }
+    };
+  });
+
+  $app.querySelectorAll('[data-adel]').forEach(b => b.onclick = async () => {
+    if (!(await siteConfirm('删除这个管理员账号？对方的登录会立即失效。', { danger: true, okText: '删除' }))) return;
+    try { await req('/admins/delete', { id: b.dataset.adel }); setFlash('管理员已删除。'); viewAccount(); }
+    catch (e) { siteAlert(e.message); }
+  });
+
+  const af = $app.querySelector('#af');
+  if (af) af.onsubmit = async e => {
+    e.preventDefault();
+    const errEl = $app.querySelector('#ae');
+    errEl.textContent = '';
+    try {
+      await req('/admins/create', {
+        username: $app.querySelector('#an').value.trim(),
+        password: $app.querySelector('#ap').value,
+        confirm: $app.querySelector('#ap2').value,
+        level: Number($app.querySelector('#al').value),
+      });
+      setFlash('管理员已添加。');
+      viewAccount();
+    } catch (err) { errEl.textContent = err.message; }
+  };
+
+  $app.querySelector('#pf').onsubmit = async e => {
+    e.preventDefault();
+    const errEl = $app.querySelector('#pe');
+    errEl.textContent = '';
+    try {
+      await req('/auth/password', {
+        old: $app.querySelector('#po').value,
+        new: $app.querySelector('#pn').value,
+        confirm: $app.querySelector('#pn2').value,
+      });
+      setFlash('密码已改。其它设备上的后台登录已退出。');
+      viewAccount();
+    } catch (err) { errEl.textContent = err.message; }
+  };
+}
+
+/* ---------------- 后台终端 ---------------- */
+
+// 终端分两块：
+//   ① 命令区 —— 敲命令，走 /admin/api/term/exec（后端再回调同一条路由，权限/审计与网页一致）
+//   ② 事件流 —— 每 3 秒拉 /term/events 的增量，把别人（或自己）在网页上的操作实时滚进来。
+//      这就是「全部交互都有终端」：审计日志是唯一事件源，这里只是它的实时视图。
+//
+// 输出行的颜色由后端给的性质（ok/err/warn/dim/head）决定，前端只映射到主题变量，
+// 所以 19 套配色和深浅外观切换都不用改这里。
+
+const TERM_HIST = 'tr-term-hist';
+let TERM_POLL = null;          // 轮询定时器；离开页面必须清掉
+let TERM_CURSOR = 0;
+let TERM_CMDS = [];            // 命令表，用于 Tab 补全
+
+const termHist = () => { try { return JSON.parse(localStorage.getItem(TERM_HIST) || '[]'); } catch { return []; } };
+const termHistPush = line => {
+  const h = termHist().filter(x => x !== line);
+  h.unshift(line);
+  try { localStorage.setItem(TERM_HIST, JSON.stringify(h.slice(0, 60))); } catch (e) {}
+};
+
+function termLines(html) {
+  const box = $app.querySelector('#tout');
+  if (!box) return;
+  box.insertAdjacentHTML('beforeend', html);
+  box.scrollTop = box.scrollHeight;
+}
+const termEsc = s => esc(s);
+// 把一行的性质映射成 class。已知性质走 CSS 变量（19 套配色都能用）；
+// 后端直接给 `#rrggbb` 的行（跨旗五条纹）走 inline style —— 旗不是主题色，
+// 跟着主题变的话浅色主题里下半截白条会消失。只认严格六位十六进制，不当注入面。
+const TERM_CLS = { ok: 'ok', err: 'err', warn: 'warn', dim: 'dim', head: 'head', clear: 'clear', ev: 'ev' };
+const HEX6 = /^#[0-9a-fA-F]{6}$/;
+const termCls = c => TERM_CLS[c] || '';
+
+function termLine(l) {
+  const cls = termCls(l.c);
+  if (cls === 'clear') return '';
+  const hex = HEX6.test(l.c || '') ? l.c : '';
+  // 白条加一圈描边，不然浅色主题的白字看不见
+  const style = hex ? ` style="color:${hex}${hex.toLowerCase() === '#ffffff' ? ';text-shadow:0 0 1px rgba(0,0,0,.5)' : ''}"` : '';
+  return `<span class="tl ${cls}"${style}>${termEsc(l.t)}</span>`;
+}
+
+async function termExec(line) {
+  termLines(`<span class="tl echo">${termEsc(line)}</span>`);
+  try {
+    const r = await fetch('/admin/api/term/exec', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ line }),
+    });
+    if (r.status === 401) { location.replace('/admin/login?next=' + encodeURIComponent(location.pathname + location.hash)); return; }
+    const d = await r.json().catch(() => ({}));
+    if (d.lines && d.lines.some(l => l.c === 'clear')) {
+      const box = $app.querySelector('#tout');
+      if (box) box.innerHTML = '';
+      return;
+    }
+    if (d.lines) termLines(d.lines.map(termLine).join(''));
+    else termLines(`<span class="tl err">${termEsc(d.error || '执行失败')}</span>`);
+  } catch (e) {
+    termLines(`<span class="tl err">请求失败：${termEsc(e.message)}</span>`);
+  }
+}
+
+// 事件流：首次给最近 30 条当背景，之后只拉增量
+async function termPoll(force) {
+  try {
+    const r = await fetch('/admin/api/term/events?after=' + (force ? 0 : TERM_CURSOR));
+    if (!r.ok) return;
+    const d = await r.json();
+    if (typeof d.cursor === 'number' && d.cursor > TERM_CURSOR) TERM_CURSOR = d.cursor;
+    const dot = $app.querySelector('#tdot');
+    if (dot) dot.className = 'term-dot';
+    if (!d.items || !d.items.length) return;
+    const first = d.firstRun || force;
+    termLines((first ? '<span class="tl dim">— 最近的操作 —</span>' : '') + d.items.map(x => {
+      const t = new Date(x.at * 1000);
+      const hhmm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+      // 用户的动作和后台的动作分开上色，一眼能看出「这是谁干的」
+      return `<span class="tl ${x.admin ? 'ev-adm' : 'ev'}"><span class="evt">${hhmm}</span> ${termEsc(x.text)}` +
+        (x.target ? ` <span class="evt">${termEsc(String(x.target).slice(0, 60))}</span>` : '') +
+        ` <span class="evt">· ${termEsc(String(x.actor).replace(/^(admin:|access:)/, ''))}</span></span>`;
+    }).join(''));
+  } catch (e) {
+    const dot = $app.querySelector('#tdot');
+    if (dot) dot.className = 'term-dot off';
+  }
+}
+
+async function viewTerm() {
+  if (TERM_POLL) { clearInterval(TERM_POLL); TERM_POLL = null; }
+  TERM_CURSOR = 0;
+  try {
+    const c = await req('/term/cmds');
+    TERM_CMDS = c.commands || [];
+  } catch (e) { TERM_CMDS = []; }
+
+  $app.innerHTML = `
+<h1>终端</h1>
+<p class="muted">这里能做和网页一模一样的事 —— 同一个后端、同一套权限、同一份审计。
+左侧任何按钮的效果都会实时滚进下面的输出里，所以「网页上做了什么」在这里都能看到。</p>
+<div class="term">
+  <div class="term-bar"><span class="term-dot off" id="tdot"></span>
+    <b>${esc(ME.username)}</b><span>${ME.level} ${esc(ME.roleName)}</span>
+    <span class="sp"></span><span id="tcnt">就绪</span></div>
+  <div class="term-out" id="tout"></div>
+  <div class="term-in"><span class="prompt">❯</span>
+    <input id="tin" autocomplete="off" spellcheck="false" placeholder="输入命令，回车执行；help 看全部；↑↓ 翻历史；Tab 补全" aria-label="终端输入"></div>
+</div>
+<p class="term-hint">常用：<code>help</code> <code>whoami</code> <code>overview</code> <code>review</code> <code>users --q 关键词</code> <code>audit</code>
+ · <code>clear</code> 清屏 · 上方输出区可滚动，命令历史在浏览器本地保存。</p>`;
+
+  const input = $app.querySelector('#tin');
+  // 历史要在每次 ↑ 前重新读：viewTerm 时抓一次快照的话，
+  // 本次会话里刚敲过的命令就不在里面（实测 ↑ 取不回上一条）。
+  let hist = termHist();
+  let hi = -1, draft = '';
+
+  input.addEventListener('keydown', async e => {
+    if (e.key === 'Enter') {
+      const line = input.value.trim();
+      if (!line) return;
+      input.value = '';
+      hi = -1; draft = '';
+      // clear 纯前端清屏，不用往返一次后端（否则「清了没有」要等网络）
+      if (line === 'clear') { $app.querySelector('#tout').innerHTML = ''; return; }
+      termHistPush(line);
+      hist = termHist();
+      await termExec(line);
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (hi === -1) draft = input.value;
+      if (hi < hist.length - 1) { hi++; input.value = hist[hi]; }
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (hi > 0) { hi--; input.value = hist[hi]; }
+      else if (hi === 0) { hi = -1; input.value = draft; }
+      return;
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const v = input.value;
+      const parts = v.split(/\s+/).filter(Boolean);
+      // 只在敲第一个词时补全命令名
+      if (parts.length <= 1 && !/\s$/.test(v)) {
+        const hit = TERM_CMDS.map(c => c.n).filter(n => n.startsWith(v));
+        if (hit.length === 1) input.value = hit[0] + ' ';
+        else if (hit.length > 1) termLines(`<span class="tl dim">${termEsc(hit.join('  '))}</span>`);
+      }
+      return;
+    }
+    if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); $app.querySelector('#tout').innerHTML = ''; }
+  });
+
+  // 点常用命令直接填进输入框
+  $app.querySelectorAll('.term-hint code').forEach(el => {
+    el.onclick = () => { input.value = el.textContent; input.focus(); };
+  });
+
+  // 打开终端时先问一次版本：横幅里带上版本号，和 trsh 命令行一个信息面
+  let ver = '';
+  try {
+    const v = await req('/runtime');
+    ver = v && v.version ? ` v${v.version}` : '';
+  } catch (e) { ver = ''; }
+
+  termLines(`<span class="tl dim">${termEsc('MTF群岛' + ver + ' 后台终端 · 输入 help 看命令 · version 看全部运行信息 · 事件流每 3 秒刷新')}</span>`);
+  const cnt = $app.querySelector('#tcnt');
+  if (cnt) cnt.textContent = TERM_CMDS.length + ' 条命令';
+
+  await termPoll(true);
+  input.focus();
+  TERM_POLL = setInterval(() => { if ($app.querySelector('#tout')) termPoll(); else clearInterval(TERM_POLL); }, 3000);
+}
+
+/* ---------------- 路由 ---------------- */
+// 每个页面要的能力，和侧栏 NAV 是同一套；手敲地址或点旧书签也要拦住。
+// 拦不住的时候给一句人话，别让人对着空页面发愣。
+const TAB_CAP = {
+  review: 'review.use', queue: 'review.use', reports: 'review.use',
+  homes: 'content.manage', posts: 'content.manage', crisis: 'content.manage', memorials: 'content.manage',
+  home: 'system.manage', settings: 'system.manage', audit: 'system.manage', ops: 'system.manage',
+  users: 'user.manage', tickets: 'user.manage', shadow: 'user.manage', trust: 'user.manage',
+  quiz: 'ops.manage', invites: 'ops.manage',
+  term: 'admin.access',
+  account: 'admin.manage',
+  overview: 'admin.access',
+};
+function tabDenied(tab) {
+  const cap = TAB_CAP[tab] || 'admin.access';
+  return !canDo(cap);
+}
+
+async function render() {
+  renderTabs();
+  $app.innerHTML = '加载中…';
+  if (tabDenied(TAB)) {
+    $app.innerHTML = `<h1>没有权限</h1>
+      <p class="err">你现在的等级是 ${ME.level} ${esc(ME.roleName)}，打不开这个页面。</p>
+      <p class="muted">需要更高等级的账号来操作。侧栏里只列出你能用的功能。</p>`;
+    return;
+  }
+  try {
+    if (TAB === 'review' || TAB === 'queue' || TAB === 'reports') await viewReview(TAB === 'reports' ? 'reports' : TAB === 'queue' ? 'profile' : '');
+    else if (TAB === 'home') await viewHome();
+    else if (TAB === 'homes') await viewHomes();
+    else if (TAB === 'posts') await viewPosts();
+    else if (TAB === 'crisis') await viewCrisis();
+    else if (TAB === 'tickets') await viewTickets();
+    else if (TAB === 'users') await viewUsers();
+    else if (TAB === 'quiz') await viewQuiz();
+    else if (TAB === 'invites') await viewInvites();
+    else if (TAB === 'shadow') await viewShadow();
+    else if (TAB === 'trust') await viewTrust();
+    else if (TAB === 'memorials') await viewMemorials();
+    else if (TAB === 'settings') await viewSettings();
+    else if (TAB === 'audit') await viewAudit();
+    else if (TAB === 'ops') await viewOps();
+    else if (TAB === 'term') await viewTerm();
+    else if (TAB === 'account') await viewAccount();
+    else await viewOverview();
+  } catch (e) {
+    $app.innerHTML = `<p class="err">${esc(e.message)}</p>`;
+  } finally {
+    // 切页时重播内容入场动画（与前台同一套）
+    $app.classList.remove('view-in');
+    void $app.offsetWidth;
+    $app.classList.add('view-in');
+  }
+}
+window.addEventListener('hashchange', () => {
+  TAB = (location.hash || '#overview').slice(1);
+  flash = '';
+  UD = null;
+  TKD = null;
+  render();
+});
+
+async function bootAdmin() {
+  let d;
+  try {
+    d = await (await fetch('/admin/api/auth/me')).json();
+  } catch {
+    $app.innerHTML = '<p class="err">读取登录状态失败，刷新再试。</p>';
+    return;
+  }
+  if (!d.admin) {
+    location.replace('/admin/login?next=' + encodeURIComponent(location.pathname + location.hash));
+    return;
+  }
+  const who = document.getElementById('who');
+  ME = {
+    username: d.admin.username,
+    level: d.admin.level,
+    role: d.admin.role,
+    roleName: d.admin.roleName,
+    caps: d.admin.caps || [],
+  };
+  // 等级徽章放进顶栏：一眼知道自己是什么身份，免得点了按钮才发现没权限
+  who.innerHTML = `<b>${esc(d.admin.username)}</b> <span class="lvl lv${ME.level}" title="等级 ${ME.level}">${esc(ME.roleName)}</span><button class="linkbtn" id="logout">退出登录</button>`;
+  // 版本号 + 跨旗进顶栏：和前台页脚是同一份数据（public/version.js 只抓一次 /api/version）
+  if (window.TR_VERSION) {
+    const sig = document.createElement('span');
+    sig.className = 'tr-sig';
+    sig.title = '站点版本';
+    who.appendChild(sig);
+    window.TR_VERSION.info().then(v => {
+      if (!v) return;
+      sig.innerHTML = window.TR_VERSION.flagHTML(v.flag) +
+        `<span class="tr-ver">v${esc(v.version)}</span>`;
+    });
+  }
+  document.getElementById('navq').addEventListener('input', filterNav);
+  document.getElementById('logout').onclick = async () => {
+    await fetch('/admin/api/auth/logout', { method: 'POST' });
+    location.replace('/admin/login');
+  };
+  render();
+}
+/* 入场动画：列表项按顺序编号，自上而下一个个出现（样式见本文件动效层） */
+const STAGGER_BOX = '#app,.stats,.crisis-list,.posts-admin,.utable tbody';
+function stagger(el) {
+  let i = 0;
+  for (const k of el.children) {
+    k.style.setProperty('--i', String(i++));
+  }
+}
+new MutationObserver(list => {
+  const seen = new Set();
+  for (const m of list) for (const n of m.addedNodes) {
+    if (n.nodeType !== 1) continue;
+    if (n.matches && n.matches(STAGGER_BOX)) stagger(n);
+    if (n.querySelectorAll) for (const el of n.querySelectorAll(STAGGER_BOX)) stagger(el);
+    const p = n.parentElement;
+    if (p && p.matches && p.matches(STAGGER_BOX) && !seen.has(p)) { seen.add(p); stagger(p); }
+  }
+}).observe(document.body, { childList: true, subtree: true });
+
+bootAdmin();
+</script>
+</body></html>

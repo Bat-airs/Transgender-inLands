@@ -1,0 +1,762 @@
+/* 质感层：themes.css 管颜色，本文件管纸感 / 扁平 / 玻璃。
+   页头脚本先把 data-skin 写到 <html>，避免刷新闪一下；选择器都带 [data-skin]，themes.html 的预览卡也能局部用。 */
+
+/* ---------- 纸感（默认） ---------- */
+:root,
+[data-skin="paper"] {
+  --surface: var(--card);
+  --surface-2: var(--card-2);
+  --surface-line: var(--line);
+  --surface-shadow: none;
+  --surface-blur: 0px;
+  --surface-sat: 1;
+}
+
+/* ---------- 扁平：实色、发丝线、无阴影、无模糊 ---------- */
+[data-skin="flat"] {
+  --surface: var(--card);
+  --surface-2: var(--card-2);
+  --surface-line: var(--line);
+  --surface-shadow: none;
+  --surface-blur: 0px;
+  --surface-sat: 1;
+}
+
+[data-skin="flat"] :is(.person, .stat, .qcard, .qrow, .theme-card, .pf-card, .post,
+  .composer, .coin-card, .coin-list, .anime-card, .friend-card, .home-md,
+  .md-board .bcard, .home-preview, .edblock, .edboard, .gjs-blocks-bar, .gjs-canvas,
+  .gjs-stylebox, .tcard, dialog) {
+  border-radius: 4px;
+  box-shadow: none;
+  background-image: none;
+}
+
+[data-skin="flat"] :is(.theme-card:hover, .tcard:hover, .pf-card, .pub-avatar,
+  .gjs-tabs button.on, .tcard.on, .theme-fab, .theme-pop, .pf-save) {
+  box-shadow: none;
+}
+
+[data-skin="flat"] :is(button.btn, .chip, .opt, .theme-item, input, select, textarea) {
+  border-radius: 4px;
+}
+
+/* 扁平 = 不放左边那道彩色条，全部收成同一条发丝线 */
+[data-skin="flat"] :is(.person, .anime-card, .doc .lead) {
+  border-left-width: 1px;
+  border-left-color: var(--line);
+}
+
+[data-skin="flat"] .btn:hover {
+  filter: none;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+[data-skin="flat"] header.top {
+  background: var(--paper);
+}
+
+/* ---------- 毛玻璃 / 亚克力：半透明面 + 背景模糊 + 光晕 + 噪点 ---------- */
+[data-skin="glass"] {
+  --surface: color-mix(in srgb, var(--card) 44%, transparent);
+  --surface-2: color-mix(in srgb, var(--card-2) 38%, transparent);
+  --surface-line: color-mix(in srgb, var(--line) 55%, transparent);
+  --surface-shadow:
+    0 10px 34px -12px color-mix(in srgb, var(--ink) 30%, transparent),
+    0 2px 8px -4px color-mix(in srgb, var(--ink) 18%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 45%, transparent);
+  --surface-blur: 24px;
+  --surface-sat: 1.9;
+}
+
+/* 玻璃得有东西可透：纸面打底 + 几团环境色光晕 + 暗角。
+   底色画在 <html>、body 留空，z-index:-1 的 .ambient 才能夹在底色和内容中间；动起来只碰 transform。 */
+[data-skin="glass"] {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(42% 46% at 10% 10%, color-mix(in srgb, var(--accent) 58%, transparent), transparent 70%),
+    radial-gradient(38% 44% at 90% 4%, color-mix(in srgb, var(--blue) 54%, transparent), transparent 70%),
+    radial-gradient(50% 48% at 80% 96%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 72%),
+    radial-gradient(34% 38% at 2% 92%, color-mix(in srgb, var(--blue) 34%, transparent), transparent 70%),
+    radial-gradient(64% 52% at 52% 36%, color-mix(in srgb, var(--blue) 30%, transparent), transparent 74%),
+    radial-gradient(120% 90% at 50% 116%, color-mix(in srgb, var(--ink) 12%, transparent), transparent 62%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+[data-skin="glass"] body { background: transparent; }
+
+/* 细颗粒：几乎看不见，但让面板不像塑料 */
+[data-skin="glass"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: .035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+/* 三套玻璃共用的模糊面，合并规则在下半部分 */
+
+[data-skin="glass"] header.top {
+  background: color-mix(in srgb, var(--paper) 58%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  border-bottom-color: var(--surface-line);
+}
+
+[data-skin="glass"] .theme-fab,
+[data-skin="glass"] .theme-pop {
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+}
+
+/* 玻璃面里的输入框略微抬高一点，避免和卡片糊成一片 */
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) :is(input[type=text], input[type=email], input[type=password],
+  input[type=search], select, textarea, .invcode) {
+  background: color-mix(in srgb, var(--card) 32%, transparent);
+}
+
+/* 亚克力和液态玻璃的顶栏也一起糊 */
+:is([data-skin="acrylic"], [data-skin="liquid"]) header.top {
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border-bottom-color: var(--surface-line);
+}
+
+/* ---------- 玻璃系共用：半透明面 + backdrop blur ---------- */
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) :is(
+  .person, .stat, .qcard, .qrow, .theme-card, .pf-card, .post, .composer,
+  .coin-card, .coin-list, .anime-card, .friend-card, .im-side, .im-pane,
+  .home-md, .md-board .bcard, .home-preview, .theme-pop, .tcard, dialog,
+  .invcode, .fillin, .subin, .preview, .edblock, .edboard, .pv-card, .sim-card, .login-card, .mem-card,
+  .postadm,
+  .gjs-blocks-bar, .gjs-canvas, .gjs-stylebox) {
+  background: var(--surface);
+  background-image: var(--surface-sheen, none);
+  box-shadow: var(--surface-shadow);
+  -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(var(--surface-sat));
+  backdrop-filter: blur(var(--surface-blur)) saturate(var(--surface-sat));
+}
+
+/* ---------- 玻璃系：按钮、筛选、选项、输入也一起玻璃化 ---------- */
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) :is(
+  button.btn, .chip, .opt, .seg, .contact, .invcode, .preview, .im-tool,
+  .uid-find input, .filters select, .filters input, .edbar select,
+  .edblock-tools button, .addopt, .gjs-btn, .gjs-tabs,
+  input[type=text], input[type=email], input[type=password], input[type=search],
+  select, textarea) {
+  background: var(--surface);
+  background-image: var(--surface-sheen, none);
+  border: 1px solid var(--surface-line);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(calc(var(--surface-blur) * .7)) saturate(var(--surface-sat));
+  backdrop-filter: blur(calc(var(--surface-blur) * .7)) saturate(var(--surface-sat));
+}
+
+/* 主按钮保持强调色，但也是半透明玻璃 */
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) button.btn:not(.ghost) {
+  background: color-mix(in srgb, var(--accent) 66%, transparent);
+  background-image: var(--surface-sheen, none);
+  color: var(--accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .35),
+    0 6px 18px -10px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) button.btn.ghost {
+  background: var(--surface);
+  background-image: var(--surface-sheen, none);
+  color: var(--ink);
+  border-color: var(--surface-line);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .chip.on {
+  background: color-mix(in srgb, var(--ink) 86%, transparent);
+  background-image: var(--surface-sheen, none);
+  color: var(--paper);
+  border-color: transparent;
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .opt.correct {
+  background: color-mix(in srgb, var(--ok-bg) 72%, transparent);
+  border-color: var(--ok);
+  color: var(--ink);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .opt.wrong {
+  background: color-mix(in srgb, var(--bad-bg) 72%, transparent);
+  border-color: var(--bad);
+  color: var(--ink);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .seg {
+  background: color-mix(in srgb, var(--seg-bg) 55%, transparent);
+  border-color: var(--surface-line);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .seg button.on {
+  background: color-mix(in srgb, var(--accent) 84%, transparent);
+  color: var(--accent-ink);
+}
+
+/* ---------- 控件形状：1px 渐变镜面环 + 内高光 ----------
+   玻璃件得有自己的高光边才立得住；输入框没有 ::after，用 inset 高光代替。 */
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) :is(button.btn, .btn, .chip, .opt, .seg) {
+  position: relative;
+  isolation: isolate;
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"]) :is(button.btn, .btn, .chip, .opt, .seg)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(155deg,
+    light-dark(rgba(255, 255, 255, .72), rgba(255, 255, 255, .18)) 0%,
+    transparent 42%,
+    transparent 60%,
+    light-dark(rgba(255, 255, 255, .26), rgba(255, 255, 255, .06)) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* 液态玻璃高光更亮 */
+[data-skin="liquid"] :is(button.btn, .btn, .chip, .opt, .seg)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(155deg,
+    light-dark(rgba(255, 255, 255, .95), rgba(255, 255, 255, .26)) 0%,
+    transparent 42%,
+    transparent 58%,
+    light-dark(rgba(255, 255, 255, .34), rgba(255, 255, 255, .08)) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) :is(
+  input[type=text], input[type=email], input[type=password], input[type=search],
+  select, textarea) {
+  box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, .65), rgba(255, 255, 255, .12));
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .theme-fab {
+  position: fixed;
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .theme-fab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(155deg,
+    light-dark(rgba(255, 255, 255, .8), rgba(255, 255, 255, .2)) 0%,
+    transparent 45%,
+    transparent 60%,
+    light-dark(rgba(255, 255, 255, .25), rgba(255, 255, 255, .06)) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* 提示条 / 引用块：只换底，保留左边那道竖条 */
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) :is(.notice, .callout) {
+  -webkit-backdrop-filter: blur(calc(var(--surface-blur) * .6)) saturate(var(--surface-sat));
+  backdrop-filter: blur(calc(var(--surface-blur) * .6)) saturate(var(--surface-sat));
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .notice {
+  background: color-mix(in srgb, var(--notice-bg) 72%, transparent);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .notice.calm {
+  background: color-mix(in srgb, var(--calm-bg) 72%, transparent);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .callout.good {
+  background: color-mix(in srgb, var(--ok-bg) 70%, transparent);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .callout.bad {
+  background: color-mix(in srgb, var(--bad-bg) 70%, transparent);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .badge {
+  background: color-mix(in srgb, var(--accent) 86%, transparent);
+  color: var(--accent-ink);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .pill {
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .pill.active {
+  background: color-mix(in srgb, var(--ok-bg) 75%, transparent);
+  color: var(--ok);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .pill.pending {
+  background: color-mix(in srgb, var(--warn-bg) 75%, transparent);
+  color: var(--warn);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .pill.off,
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .pill.rejected {
+  background: color-mix(in srgb, var(--bad-bg) 75%, transparent);
+  color: var(--bad);
+}
+
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) dialog::backdrop {
+  background: color-mix(in srgb, var(--scrim) 65%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+
+/* 玻璃底下的细网点：糊在玻璃后面时会化成雾，透明感才立得住 */
+[data-skin="glass"] body::before,
+[data-skin="acrylic"] body::before,
+[data-skin="liquid"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .55;
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.7px);
+  background-size: 26px 26px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) body::before { display: none; }
+}
+
+/* ---------- 亚克力：磨砂更重、更实、颗粒更明显 ---------- */
+[data-skin="acrylic"] {
+  --surface: color-mix(in srgb, var(--card) 56%, transparent);
+  --surface-2: color-mix(in srgb, var(--card-2) 50%, transparent);
+  --surface-line: color-mix(in srgb, var(--line) 62%, transparent);
+  --surface-shadow:
+    0 12px 34px -16px color-mix(in srgb, var(--ink) 34%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 46%, transparent);
+  --surface-blur: 30px;
+  --surface-sat: 1.05;
+}
+
+[data-skin="acrylic"] {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(60% 55% at 18% 0%, color-mix(in srgb, var(--card-2) 90%, transparent), transparent 72%),
+    radial-gradient(55% 50% at 92% 100%, color-mix(in srgb, var(--blue-weak) 80%, transparent), transparent 72%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+[data-skin="acrylic"] body { background: transparent; }
+
+[data-skin="acrylic"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: .085;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+
+/* ---------- 液态玻璃：中性玻璃 + 镜面描边 + 模糊提饱和 ----------
+   玻璃不染主题色；1px 渐变镜面边用 mask 抠出；暗色下减弱高光、去掉投影。 */
+[data-skin="liquid"] {
+  --glass-rim: light-dark(rgba(255, 255, 255, .9), rgba(255, 255, 255, .24));
+  --glass-edge: light-dark(rgba(255, 255, 255, .28), rgba(255, 255, 255, .08));
+  --glass-shadow: light-dark(color-mix(in srgb, var(--ink) 18%, transparent), transparent);
+  --surface: color-mix(in srgb, var(--card) 62%, transparent);
+  --surface-2: color-mix(in srgb, var(--card-2) 54%, transparent);
+  /* 白底页面上纯白 55% 的边几乎看不见，改用主题的发丝线压深一档，玻璃才有轮廓 */
+  --surface-line: color-mix(in srgb, var(--line-strong) 72%, var(--ink));
+  --surface-shadow:
+    0 12px 32px -12px var(--glass-shadow),
+    inset 0 1px 0 var(--glass-rim);
+  --surface-sheen: none;
+  --surface-blur: 14px;
+  --surface-sat: 1.7;
+}
+
+[data-skin="liquid"] {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(44% 48% at 8% 6%, color-mix(in srgb, var(--accent) 62%, transparent), transparent 70%),
+    radial-gradient(40% 46% at 94% 2%, color-mix(in srgb, var(--blue) 58%, transparent), transparent 70%),
+    radial-gradient(52% 50% at 84% 98%, color-mix(in srgb, var(--accent) 44%, transparent), transparent 72%),
+    radial-gradient(66% 54% at 54% 34%, color-mix(in srgb, var(--blue) 34%, transparent), transparent 74%),
+    radial-gradient(36% 40% at 0% 96%, color-mix(in srgb, var(--blue) 38%, transparent), transparent 70%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+[data-skin="liquid"] body { background: transparent; }
+
+[data-skin="liquid"] :is(.person, .stat, .qcard, .qrow, .pf-card, .post, .composer,
+  .coin-card, .coin-list, .anime-card, .friend-card, .home-md, .md-board .bcard,
+  .home-preview, .tcard, .pv-card, .im-side, .im-pane, .sim-card, .postadm, .login-card, .mem-card, .page-msg) {
+  position: relative;
+  border-radius: 20px;
+}
+
+/* 镜面描边：1px 渐变环，左上白高光 → 右下暗边 */
+[data-skin="liquid"] :is(.person, .stat, .qcard, .qrow, .pf-card, .post, .composer,
+  .coin-card, .coin-list, .anime-card, .friend-card, .home-md, .md-board .bcard,
+  .home-preview, .tcard, .pv-card, .im-side, .im-pane, .sim-card, .postadm, .login-card, .mem-card)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(160deg,
+    var(--glass-rim) 0%,
+    transparent 38%,
+    transparent 62%,
+    var(--glass-edge) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+[data-skin="liquid"] :is(button.btn, a.btn, .btn, .chip, .opt) {
+  border-radius: 999px;
+}
+
+/* 一键回退：<html data-glass="off"> 时玻璃全部变回实心 */
+html[data-glass="off"][data-skin="liquid"],
+html[data-glass="off"][data-skin="glass"],
+html[data-glass="off"][data-skin="acrylic"] {
+  --surface: var(--card);
+  --surface-2: var(--card-2);
+  --surface-shadow: none;
+  --surface-blur: 0px;
+  --surface-sat: 1;
+}
+html[data-glass="off"][data-skin="liquid"] :is(.person, .stat, .qcard, .qrow, .pf-card,
+  .post, .composer, .coin-card, .coin-list, .anime-card, .friend-card, .home-md,
+  .md-board .bcard, .home-preview, .tcard, .pv-card, .im-side, .im-pane, .sim-card, .login-card, .mem-card,
+  .postadm)::after {
+  display: none;
+}
+
+/* ---------- 新粗野主义：粗黑边 + 硬投影 + 直角 ---------- */
+[data-skin="brutal"] {
+  --surface: var(--card);
+  --surface-2: var(--card-2);
+  --surface-line: var(--ink);
+  --surface-shadow: 4px 4px 0 var(--ink);
+  --surface-blur: 0px;
+  --surface-sat: 1;
+}
+
+[data-skin="brutal"] :is(.person, .stat, .qcard, .qrow, .theme-card, .pf-card, .post,
+  .composer, .coin-card, .coin-list, .anime-card, .friend-card, .home-md,
+  .md-board .bcard, .home-preview, .edblock, .edboard, .tcard, dialog, .pv-card) {
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  box-shadow: var(--surface-shadow);
+}
+
+[data-skin="brutal"] :is(button.btn, .chip, .opt, .theme-item, .theme-fab, input, select, textarea, .invcode) {
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+[data-skin="brutal"] :is(button.btn:hover, .chip:hover) {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink);
+  filter: none;
+}
+
+[data-skin="brutal"] header.top {
+  border-bottom: 3px solid var(--ink);
+}
+
+[data-skin="brutal"] .theme-pop {
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  box-shadow: var(--surface-shadow);
+}
+
+/* ---------- 超彩 · 暗黑霓虹：荧光描边 + 发光标题 ---------- */
+[data-skin="neon"] {
+  --surface: color-mix(in srgb, var(--card) 88%, transparent);
+  --surface-2: color-mix(in srgb, var(--card-2) 90%, transparent);
+  --surface-line: color-mix(in srgb, var(--accent) 55%, var(--line));
+  --surface-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent),
+    0 0 22px -6px color-mix(in srgb, var(--accent) 62%, transparent);
+  --surface-blur: 10px;
+  --surface-sat: 1.4;
+}
+
+[data-skin="neon"] body {
+  background-image:
+    radial-gradient(48% 42% at 10% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%),
+    radial-gradient(44% 40% at 92% 100%, color-mix(in srgb, var(--blue) 34%, transparent), transparent 70%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+:is([data-skin="neon"]) :is(.person, .stat, .qcard, .qrow, .theme-card, .pf-card, .post,
+  .composer, .coin-card, .coin-list, .anime-card, .friend-card, .home-md,
+  .md-board .bcard, .home-preview, .edblock, .edboard, .tcard, dialog, .pv-card) {
+  background: var(--surface);
+  border-color: var(--surface-line);
+  box-shadow: var(--surface-shadow);
+  -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(var(--surface-sat));
+  backdrop-filter: blur(var(--surface-blur)) saturate(var(--surface-sat));
+}
+
+[data-skin="neon"] :is(h1, h2, .home-md h1, .home-md h2) {
+  text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+[data-skin="neon"] :is(button.btn, .theme-fab) {
+  box-shadow: 0 0 18px -2px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+/* ---------- 平静 UI：低对比、留白多、不要硬边 ---------- */
+[data-skin="calm"] {
+  --surface: color-mix(in srgb, var(--card) 76%, var(--paper));
+  --surface-2: color-mix(in srgb, var(--card-2) 68%, var(--paper));
+  --surface-line: color-mix(in srgb, var(--line) 62%, transparent);
+  --surface-shadow: none;
+  --surface-blur: 0px;
+  --surface-sat: 1;
+}
+
+[data-skin="calm"] body {
+  line-height: 1.85;
+}
+
+[data-skin="calm"] :is(.person, .stat, .qcard, .qrow, .theme-card, .pf-card, .post,
+  .composer, .coin-card, .coin-list, .anime-card, .friend-card, .home-md,
+  .md-board .bcard, .home-preview, .edblock, .edboard, .tcard, dialog) {
+  border-radius: 16px;
+  box-shadow: none;
+  border-color: var(--surface-line);
+}
+
+[data-skin="calm"] :is(.person, .anime-card, .doc .lead) {
+  border-left-width: 1px;
+  border-left-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+[data-skin="calm"] :is(h1, h2, .home-md h1, .home-md h2) {
+  letter-spacing: .01em;
+}
+
+[data-skin="calm"] .btn:hover {
+  filter: none;
+}
+
+/* ---------- 超大标题 · 可变字体：靠字撑版面 ---------- */
+[data-skin="type"] :is(h1, .home-md h1) {
+  font-size: clamp(34px, 4.6vw, 54px);
+  line-height: 1.06;
+  letter-spacing: -.02em;
+  font-weight: 800;
+}
+
+[data-skin="type"] :is(h2, .home-md h2) {
+  font-size: 24px;
+  letter-spacing: -.01em;
+}
+
+[data-skin="type"] .logo {
+  font-size: 25px;
+  letter-spacing: .04em;
+}
+
+[data-skin="type"] :is(.pv-title, .post-name) {
+  font-size: 22px;
+  letter-spacing: -.01em;
+}
+
+/* 高对比配色下别让光晕把对比度吃掉 */
+[data-skin="glass"][data-color-theme="high-contrast"] body {
+  background-image: none;
+}
+[data-skin="glass"][data-color-theme="high-contrast"] {
+  --surface: color-mix(in srgb, var(--card) 90%, transparent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) {
+    --surface: var(--card);
+    --surface-2: var(--card-2);
+    --surface-blur: 0px;
+    --surface-shadow: none;
+  }
+  :is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) body { background-image: none; }
+  :is([data-skin="glass"], [data-skin="acrylic"]) body::after { display: none; }
+  [data-skin="liquid"] :is(.person, .stat, .qcard, .qrow, .pf-card, .post, .composer,
+    .coin-card, .coin-list, .anime-card, .friend-card, .home-md, .md-board .bcard,
+    .home-preview, .tcard, .pv-card, .im-side, .im-pane, .sim-card, .postadm, .login-card, .mem-card)::after {
+    display: none;
+  }
+}
+
+/* ---------- 主题面板 / 浮标：玻璃下别太透，不然菜单字和内容糊在一起 ---------- */
+/* 面板背景来自 theme.js 注入的 var(--surface)，普通声明压不住，这里用 !important 收口 */
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) :is(.theme-pop, .theme-fab) {
+  background: color-mix(in srgb, var(--card) 90%, transparent) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  backdrop-filter: blur(22px) saturate(1.35);
+}
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .theme-pop .theme-item:hover,
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .theme-pop .preset:hover {
+  background: color-mix(in srgb, var(--card-2) 92%, transparent);
+}
+
+/* ---------- 玻璃皮肤：底子半透，说明文字 / 小字 / 页脚链接统一压深一档，保证 4.5:1 ---------- */
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) {
+  --soft-strong: color-mix(in srgb, var(--soft) 62%, var(--ink));
+  --blue-strong: color-mix(in srgb, var(--blue) 78%, var(--ink));
+}
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) :is(.muted, small, .city, footer, .theme-pop-foot, .check) {
+  color: var(--soft-strong);
+}
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) :is(.muted a, small a, .check a, footer a, .theme-pop-foot a) {
+  color: var(--blue-strong);
+}
+
+/* ---------- a.btn：锚点按钮也得有玻璃底 ----------
+   玻璃底原来只给了 button.btn，锚点按钮只剩高光边，跟幽灵按钮对不上。 */
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) a.btn {
+  background: var(--surface);
+  background-image: var(--surface-sheen, none);
+  border: 1px solid var(--surface-line);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(calc(var(--surface-blur) * .7)) saturate(var(--surface-sat));
+  backdrop-filter: blur(calc(var(--surface-blur) * .7)) saturate(var(--surface-sat));
+}
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) a.btn:not(.ghost) {
+  background: color-mix(in srgb, var(--accent) 66%, transparent);
+  background-image: var(--surface-sheen, none);
+  color: var(--accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* ---------- 背景晕点：慢速漂移，只动 transform；只给玻璃三套 ----------
+   四团光各自绕圈，单趟 12–19 秒，看得出在动但不晃眼。 */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: none;
+  pointer-events: none;
+  overflow: hidden;
+}
+:is([data-skin="glass"], [data-skin="acrylic"], [data-skin="liquid"]) .ambient { display: block; }
+
+.ambient i {
+  position: absolute;
+  width: 72vmax;
+  height: 72vmax;
+  border-radius: 50%;
+  opacity: .5;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+/* 速度由外观面板的「晕点」控制（data-aura），默认中档 12/14/16/19 秒一趟 */
+.ambient { --aura-a: 12s; --aura-b: 14s; --aura-c: 16s; --aura-d: 19s; }
+[data-aura="slow"] .ambient { --aura-a: 22s; --aura-b: 25s; --aura-c: 28s; --aura-d: 32s; }
+[data-aura="fast"] .ambient { --aura-a: 7s; --aura-b: 8s; --aura-c: 9s; --aura-d: 11s; }
+[data-aura="off"] .ambient { display: none !important; }
+
+.ambient i:nth-child(1) {
+  left: -18vmax; top: -20vmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 58%, transparent), transparent 72%);
+  animation: aura-a var(--aura-a, 12s) ease-in-out infinite alternate;
+}
+.ambient i:nth-child(2) {
+  right: -20vmax; top: -16vmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--blue) 52%, transparent), transparent 72%);
+  animation: aura-b var(--aura-b, 14s) ease-in-out infinite alternate;
+}
+.ambient i:nth-child(3) {
+  left: -14vmax; bottom: -26vmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 44%, transparent), transparent 74%);
+  animation: aura-c var(--aura-c, 16s) ease-in-out infinite alternate;
+}
+.ambient i:nth-child(4) {
+  right: -16vmax; bottom: -22vmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--blue) 40%, transparent), transparent 74%);
+  animation: aura-d var(--aura-d, 19s) ease-in-out infinite alternate;
+}
+
+@keyframes aura-a {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(11vmax, 8vmax, 0) scale(1.18); }
+}
+@keyframes aura-b {
+  from { transform: translate3d(0, 0, 0) scale(1.08); }
+  to   { transform: translate3d(-10vmax, 9vmax, 0) scale(1); }
+}
+@keyframes aura-c {
+  from { transform: translate3d(0, 0, 0) scale(1.12); }
+  to   { transform: translate3d(10vmax, -9vmax, 0) scale(1); }
+}
+@keyframes aura-d {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(-11vmax, -7vmax, 0) scale(1.18); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient i { animation: none !important; }
+}
+
+/* ---------- 自定义背景：一张图铺满视口，在底色之上、内容之下（晕点在它上面） ----------
+   用 html::before 不用 div：页头脚本先写好变量，首帧就能画出来，不闪。 */
+html[data-bg="on"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0, 0, 0, var(--tr-bg-dim, .2)), rgba(0, 0, 0, var(--tr-bg-dim, .2))),
+    var(--tr-bg-img, none);
+  background-size: cover, cover;
+  background-position: center, center var(--tr-bg-posy, center);
+  background-repeat: no-repeat, no-repeat;
+}
+
+/* 文字压在花图上不好认：可加粗或描一圈底色光晕，卡片实底上几乎看不出 */
+html[data-bg-text="bold"] body {
+  -webkit-text-stroke: .55px currentColor;
+}
+html[data-bg-text="glow"] body {
+  text-shadow:
+    0 0 3px var(--paper),
+    0 0 10px var(--paper),
+    0 0 22px color-mix(in srgb, var(--paper) 70%, transparent);
+}

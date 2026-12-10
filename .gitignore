@@ -1,0 +1,17 @@
+node_modules
+.wrangler
+.wrangler-*
+.dev.vars
+
+# 本地调试产物
+tmp/
+test/*.png
+*.log
+__pycache__/
+*.pyc
+copy/backup/
+.bak-cdp/
+
+# test/_*.mjs 里既有共用的测试底座（_browser.mjs，必须入库），
+# 也有随手写的本地脚本，所以不能整类忽略，按名字挡。
+test/_seed-*.mjs

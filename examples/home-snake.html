@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>边框贪吃蛇 · 随机漫步</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  body {
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #2b2721;
+  }
+  #c {
+    position: fixed; inset: 0; display: block;
+    width: 100%; height: 100%;
+    background: transparent; pointer-events: none;
+  }
+  .hud {
+    position: fixed; top: 10px; right: 12px; z-index: 2;
+    display: flex; gap: 10px; align-items: baseline;
+    padding: 5px 10px; border-radius: 999px;
+    background: rgba(255, 253, 248, .86);
+    box-shadow: 0 2px 10px rgba(40, 35, 28, .12);
+    backdrop-filter: blur(4px);
+    font-variant-numeric: tabular-nums; pointer-events: none;
+  }
+  .hud b { color: #a24b32; }
+  .hint {
+    position: fixed; left: 12px; bottom: 10px; z-index: 2;
+    padding: 4px 9px; border-radius: 999px;
+    background: rgba(255, 255, 255, .72);
+    box-shadow: 0 2px 8px rgba(40, 35, 28, .1);
+    color: #6e675c; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="沿着页面边框游走的贪吃蛇"></canvas>
+<div class="hud">得分 <b id="score">0</b> · 最高 <b id="best">0</b></div>
+<div class="hint" id="hint">沿页边游走 · 方向键可接管</div>
+<script>
+(function () {
+  'use strict';
+  // 边框贪吃蛇的四个要点：fixed 画布铺满视口、
+  // pointer-events:none 不挡点击，只在外圈活动，不压住正文。
+  var cv = document.getElementById('c');
+  var ctx = cv.getContext('2d');
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var hintEl = document.getElementById('hint');
+
+  var CELL = 22;
+  var STEP_MS = 95;
+  var COLS = 20, ROWS = 14, BAND = 3;
+  var VW = 800, VH = 600, DPR = 1;
+  var DIRS = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
+  var KEYMAP = { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } };
+
+  var snake, dir, nextDir, food, score, best = 0;
+  var dead = false, deadAt = 0;
+  var acc = 0, last = 0, manualUntil = 0;
+
+  function rand(n) { return Math.floor(Math.random() * n); }
+  function wrapX(x) { return ((x % COLS) + COLS) % COLS; }
+  function wrapY(y) { return ((y % ROWS) + ROWS) % ROWS; }
+  function eq(a, b) { return a.x === b.x && a.y === b.y; }
+  function onSnake(p) { return snake.some(function (s) { return eq(s, p); }); }
+  // 页面最外圈这一带状区域，才是蛇的地盘（不盖住中间正文）
+  function inBand(x, y) {
+    x = wrapX(x); y = wrapY(y);
+    return x < BAND || y < BAND || x >= COLS - BAND || y >= ROWS - BAND;
+  }
+
+  function fit() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    VW = window.innerWidth;
+    VH = window.innerHeight;
+    cv.width = Math.round(VW * DPR);
+    cv.height = Math.round(VH * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    COLS = Math.max(14, Math.floor(VW / CELL));
+    ROWS = Math.max(9, Math.floor(VH / CELL));
+    // 窄屏边框窄一点，宽屏可以爬三四格宽
+    BAND = Math.max(2, Math.min(4, Math.round(Math.min(COLS, ROWS) * 0.12)));
+    if (snake) {
+      snake.forEach(function (p) { p.x = wrapX(p.x); p.y = wrapY(p.y); });
+      if (!inBand(snake[0].x, snake[0].y)) { reset(); return; }
+      if (food && (!inBand(food.x, food.y) || onSnake(food))) placeFood();
+    }
+  }
+
+  function randomBandCell() {
+    // 四条边按长度加权随机，起点不总在同一个角
+    var edges = [
+      function () { return { x: rand(COLS), y: rand(BAND) }; },                          // 上
+      function () { return { x: rand(COLS), y: ROWS - 1 - rand(BAND) }; },               // 下
+      function () { return { x: rand(BAND), y: rand(ROWS) }; },                          // 左
+      function () { return { x: COLS - 1 - rand(BAND), y: rand(ROWS) }; },               // 右
+    ];
+    return edges[rand(edges.length)]();
+  }
+
+  function placeFood() {
+    var p, guard = 0;
+    do { p = randomBandCell(); } while (onSnake(p) && ++guard < 800);
+    food = p;
+  }
+
+  function reset() {
+    var p = randomBandCell();
+    var d = DIRS[rand(DIRS.length)];
+    dir = d;
+    nextDir = null;
+    snake = [
+      { x: p.x, y: p.y },
+      { x: wrapX(p.x - d.x), y: wrapY(p.y - d.y) },
+      { x: wrapX(p.x - 2 * d.x), y: wrapY(p.y - 2 * d.y) },
+    ];
+    // 出生点太靠角时，保证三节都还在边框带里
+    if (!snake.every(function (s) { return inBand(s.x, s.y); })) {
+      dir = { x: 1, y: 0 };
+      snake = [
+        { x: p.x, y: p.y },
+        { x: wrapX(p.x - 1), y: p.y },
+        { x: wrapX(p.x - 2), y: p.y },
+      ];
+    }
+    score = 0;
+    dead = false;
+    scoreEl.textContent = '0';
+    placeFood();
+  }
+
+  /** 可走方向：不出边框带、不撞自己（尾巴会挪走的那格可以走） */
+  function options() {
+    var list = [];
+    for (var i = 0; i < DIRS.length; i++) {
+      var d = DIRS[i];
+      if (d.x === -dir.x && d.y === -dir.y) continue;
+      var nx = wrapX(snake[0].x + d.x), ny = wrapY(snake[0].y + d.y);
+      if (!inBand(nx, ny)) continue;
+      var blocked = snake.some(function (s, k) {
+        return k < snake.length - 1 && eq(s, { x: nx, y: ny });
+      });
+      if (!blocked) list.push(d);
+    }
+    return list;
+  }
+
+  function chooseDir() {
+    var pool = options();
+    if (!pool.length) return null;
+    if (nextDir) {
+      var want = pool.filter(function (d) { return d.x === nextDir.x && d.y === nextDir.y; });
+      if (want.length) return want[0];
+    }
+    // 沿边爬时更倾向“顺着走”，偶尔转向；看见食物就多追一点
+    var towards = pool.filter(function (d) { return d.x === dir.x && d.y === dir.y; });
+    var seek = pool.filter(function (d) {
+      // wrap 距离，按最短方向算
+      var dx = food.x - snake[0].x, dy = food.y - snake[0].y;
+      if (dx > COLS / 2) dx -= COLS; if (dx < -COLS / 2) dx += COLS;
+      if (dy > ROWS / 2) dy -= ROWS; if (dy < -ROWS / 2) dy += ROWS;
+      return dx * d.x + dy * d.y > 0;
+    });
+    if (seek.length && Math.random() < 0.55) return seek[rand(seek.length)];
+    if (towards.length && Math.random() < 0.72) return towards[0];
+    return pool[rand(pool.length)];
+  }
+
+  function step() {
+    if (dead) {
+      if (performance.now() - deadAt > 450) reset();
+      return;
+    }
+    var d = chooseDir();
+    if (!d) { dead = true; deadAt = performance.now(); return; }
+    nextDir = null;
+    dir = d;
+    var head = { x: wrapX(snake[0].x + d.x), y: wrapY(snake[0].y + d.y) };
+    snake.unshift(head);
+    if (eq(head, food)) {
+      score += 1;
+      if (score > best) { best = score; bestEl.textContent = String(best); }
+      scoreEl.textContent = String(score);
+      placeFood();
+    } else {
+      snake.pop();
+    }
+    window.__cells = snake.map(function (p) { return [p.x, p.y]; });
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(x, y, w, h, r); return; }
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, VW, VH);
+
+    var pulse = 1 + 0.1 * Math.sin(t / 160);
+    ctx.save();
+    ctx.shadowColor = 'rgba(162,75,50,.45)';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#a24b32';
+    ctx.strokeStyle = 'rgba(255,255,255,.95)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(food.x * CELL + CELL / 2, food.y * CELL + CELL / 2, CELL * 0.3 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    for (var i = snake.length - 1; i >= 0; i--) {
+      var s = snake[i], p = (i + 1) / snake.length;
+      var x = s.x * CELL + 2, y = s.y * CELL + 2;
+      ctx.save();
+      if (i === 0) {
+        ctx.shadowColor = dead ? 'rgba(120,112,100,.5)' : 'rgba(49,95,79,.5)';
+        ctx.shadowBlur = 12;
+      }
+      ctx.fillStyle = dead ? 'rgba(120,112,100,.5)'
+        : (i === 0 ? '#315f4f' : 'hsl(' + (152 - 10 * p) + ' 18% ' + (46 - 14 * p) + '%)');
+      roundRect(x, y, CELL - 4, CELL - 4, i === 0 ? 7 : 5);
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(255,250,242,.8)';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (!dead) {
+      var head = snake[0];
+      var ox = dir.x !== 0 ? 0 : 1, oy = dir.x !== 0 ? 1 : 0;
+      var cx = head.x * CELL + CELL / 2 + dir.x * 4;
+      var cy = head.y * CELL + CELL / 2 + dir.y * 4;
+      ctx.fillStyle = '#f2e9da';
+      for (var k = -1; k <= 1; k += 2) {
+        ctx.beginPath();
+        ctx.arc(cx + ox * k * 4, cy + oy * k * 4, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    var manual = performance.now() < manualUntil;
+    hintEl.textContent = dead ? '走到死角了，马上重新出发…' : (manual ? '手动接管中' : '沿页边游走 · 方向键可接管');
+  }
+
+  function loop(t) {
+    if (!last) last = t;
+    acc += t - last;
+    last = t;
+    if (acc > STEP_MS * 8) acc = STEP_MS * 8;
+    while (acc >= STEP_MS) { acc -= STEP_MS; step(); }
+    draw(t);
+    requestAnimationFrame(loop);
+  }
+
+  function steer(m) {
+    if (!m) return;
+    manualUntil = performance.now() + 2600;
+    if (!(m.x === -dir.x && m.y === -dir.y)) nextDir = m;
+  }
+
+  // 覆盖层是 pointer-events:none，鼠标事件收不到；方向键由外层页面转发
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (d && d.__mdKey) steer(KEYMAP[d.__mdKey]);
+  });
+  window.addEventListener('keydown', function (e) {
+    var m = KEYMAP[e.key];
+    if (!m) return;
+    e.preventDefault();
+    steer(m);
+  });
+
+  window.addEventListener('resize', fit);
+  fit();
+  reset();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

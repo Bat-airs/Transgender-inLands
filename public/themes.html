@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN" data-theme-gallery>
+<head>
+<meta charset="utf-8">
+
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>配色与外观 · MTF群岛</title>
+<script>try{var P=localStorage.getItem('tr-theme')||'paper';if(P==='auto')P=matchMedia('(prefers-color-scheme: dark)').matches?'github-dark':'github-light';document.documentElement.setAttribute('data-color-theme',P);document.documentElement.setAttribute('data-color-theme-pref',localStorage.getItem('tr-theme')||'paper');document.documentElement.setAttribute('data-skin',localStorage.getItem('tr-skin')||'paper');try{var B=JSON.parse(localStorage.getItem('tr-bg')||'null');if(B&&B.src){var U=String(B.src).replace(/"/g,'%22');document.documentElement.setAttribute('data-bg','on');document.documentElement.style.setProperty('--tr-bg-img','url("'+U+'")');document.documentElement.style.setProperty('--tr-bg-dim',String(typeof B.dim==='number'?B.dim:.2));document.documentElement.style.setProperty('--tr-bg-posy',B.posy==='top'||B.posy==='bottom'?B.posy:'center');if(B.text==='bold'||B.text==='glow')document.documentElement.setAttribute('data-bg-text',B.text)}}catch(e2){}}catch(e){}</script>
+<link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/skin.css?v=20261208k">
+<style>
+  .gal-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:8px 0 6px}
+  .gal-head h1{margin:0}
+  .gal-head p{color:var(--soft);margin:4px 0 2px;font-size:14px}
+  .gal-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 18px}
+  .gal-count{color:var(--soft);font-size:13px;margin-left:auto}
+  .gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px;margin:6px 0 40px}
+  .tcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0;overflow:hidden;cursor:pointer;font:inherit;color:var(--ink);text-align:left;display:block;transition:border-color .12s,box-shadow .12s}
+  .tcard:hover{border-color:var(--accent);box-shadow:0 6px 24px var(--shadow)}
+  .tcard.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-line)}
+  .tcard:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  .tc-head{display:flex;align-items:baseline;gap:8px;padding:12px 14px 0;flex-wrap:wrap}
+  .tc-head b{font-size:15px}
+  .tc-en{font-size:12px;color:var(--soft)}
+  .tc-mode{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--soft)}
+  .tc-cur,.sc-cur{font-size:11px;color:var(--accent-ink);background:var(--accent);border-radius:999px;padding:0 8px;margin-left:auto}
+  .pv{margin:10px 0 0;padding:14px;border-top:1px solid var(--line);background-color:var(--paper);background-image:radial-gradient(70% 90% at 14% 16%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%),radial-gradient(60% 80% at 88% 22%, color-mix(in srgb, var(--blue) 16%, transparent), transparent 70%);color:var(--ink);font-size:13.5px;line-height:1.6}
+  .pv-title{font-family:"Songti SC","SimSun",serif;font-weight:700;font-size:17px;margin:0 0 6px}
+  .pv-text{margin:0 0 10px;color:var(--soft)}
+  .pv-text a{color:var(--blue)}
+  .pv-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+  .pv-chips .chip{font-size:12px;padding:1px 10px}
+  .pv-row{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+  .pv-row .btn{font-size:12.5px;padding:3px 12px}
+  .pv input[type=text]{width:100%;margin:0 0 10px;padding:5px 10px;font-size:13px}
+  .pv-notice{margin:0;padding:5px 10px;font-size:12.5px;border-left-width:3px}
+  .gal-note{font-size:13px;color:var(--soft);border-left:3px solid var(--line);padding:8px 12px;margin:0 0 18px}
+  .flagbar{height:6px;background:linear-gradient(90deg,#5BCEFA 0 20%,#F5A9B8 20% 40%,#FFFFFF 40% 60%,#F5A9B8 60% 80%,#5BCEFA 80% 100%)}
+  .pv-card{position:relative;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--surface-shadow);backdrop-filter:blur(var(--surface-blur)) saturate(var(--surface-sat));-webkit-backdrop-filter:blur(var(--surface-blur)) saturate(var(--surface-sat))}
+  .pv-card .pv-title{font-size:15px}
+  /* 预览卡里的控件按卡片自己的外观重画，别被页面当前外观串味 */
+  .skincard :is(button.btn, .chip, .opt){background:var(--surface);background-image:var(--surface-sheen, none);color:var(--ink);border:1px solid var(--surface-line);box-shadow:none;backdrop-filter:blur(var(--surface-blur)) saturate(var(--surface-sat));-webkit-backdrop-filter:blur(var(--surface-blur)) saturate(var(--surface-sat))}
+  .skincard button.btn:not(.ghost){background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .skincard .chip.on{background:var(--ink);color:var(--paper);border-color:transparent}
+  .skincard[data-skin-card="glass"] button.btn:not(.ghost),
+  .skincard[data-skin-card="acrylic"] button.btn:not(.ghost),
+  .skincard[data-skin-card="liquid"] button.btn:not(.ghost){background:color-mix(in srgb, var(--accent) 80%, transparent);color:var(--accent-ink);border-color:color-mix(in srgb, var(--accent) 55%, transparent)}
+  .skincard[data-skin-card="brutal"] :is(.btn, .chip){border:2px solid var(--ink);border-radius:0;box-shadow:2px 2px 0 var(--ink)}
+  .skincard[data-skin-card="liquid"] :is(.btn, .chip){border-radius:999px}
+  .sec-title{font-size:16px;margin:26px 0 4px}
+  .sec-sub{color:var(--soft);font-size:13px;margin:0 0 14px}
+  /* 外观卡自己就是一个 [data-skin] 作用域，卡里的面按那套质感渲染 */
+  .sk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin:6px 0 30px}
+  .skincard{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;background:var(--surface);font:inherit;color:var(--ink);text-align:left;display:block;padding:0;transition:border-color .12s,box-shadow .12s}
+  .skincard:hover{border-color:var(--accent)}
+  .skincard.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-line)}
+  .skincard:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  .sc-head{display:flex;align-items:baseline;gap:8px;padding:12px 14px 0;flex-wrap:wrap}
+  .sc-head b{font-size:15px}
+  .sc-head .tc-en{font-size:12px}
+  .sc-note{font-size:12.5px;color:var(--soft);margin:2px 14px 0}
+  .sc-stage{position:relative;margin-top:10px;padding:18px 16px;border-top:1px solid var(--line);overflow:hidden}
+  /* 只有玻璃系的外观才铺彩色底，不然「纸感/扁平」的卡会显得花 */
+  .skincard[data-skin="glass"] .sc-stage::before,
+  .skincard[data-skin="acrylic"] .sc-stage::before,
+  .skincard[data-skin="liquid"] .sc-stage::before{content:"";position:absolute;inset:0;pointer-events:none;background:
+    radial-gradient(60% 70% at 16% 22%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 70%),
+    radial-gradient(58% 70% at 84% 16%, color-mix(in srgb, var(--blue) 50%, transparent), transparent 70%),
+    radial-gradient(62% 72% at 72% 94%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 72%),
+    radial-gradient(40% 50% at 4% 90%, color-mix(in srgb, var(--blue) 30%, transparent), transparent 70%)}
+</style>
+<script src="/theme.js?v=20261208k" defer></script>
+<script src="/liquid-glass.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/"><img class="logo-mark" src="/logo.png" alt="" width="27" height="27" decoding="async">MTF群岛</a>
+  <nav><a href="/">← 回首页</a></nav>
+</div></header>
+<main><div class="wrap">
+  <div class="gal-head">
+    <h1>配色与外观</h1>
+    <p>颜色和质感分开选：20 套配色 × 9 种外观，点卡片整站立刻生效，选择记在这个浏览器里。</p>
+  </div>
+
+  <h2 class="sec-title">外观</h2>
+  <p class="sec-sub">同一套配色换质感。毛玻璃卡片的背景是真实的背景模糊，不是贴图。</p>
+  <div class="sk-grid" id="skingrid"></div>
+
+  <h2 class="sec-title">配色</h2>
+  <p class="sec-sub">只用颜色，不动质感；下面每张卡里的面层会跟着你选的外观走。</p>
+  <div class="gal-bar" id="galbar">
+    <button class="chip on" type="button" data-f="all">全部</button>
+    <button class="chip" type="button" data-f="light">浅色</button>
+    <button class="chip" type="button" data-f="dark">深色</button>
+    <button class="chip" type="button" data-f="auto">跟随系统</button>
+    <span class="gal-count" id="galcount"></span>
+  </div>
+  <div class="gal-note">每张卡片里都是同一段界面（标题 / 正文 / 链接 / 筛选 / 按钮 / 输入框 / 提示条），用那套配色的色板渲染。深色配色也会同时把浏览器原生控件切到深色。</div>
+  <div class="gal-grid" id="galgrid"></div>
+</div></main>
+<script>
+  var built = false;
+  function buildGallery() {
+    if (built) return; built = true;
+    var skinGrid = document.getElementById('skingrid');
+    var grid = document.getElementById('galgrid');
+    var bar = document.getElementById('galbar');
+    var count = document.getElementById('galcount');
+    var list = ([window.TR_AUTO]).concat(window.TR_THEMES || []);
+    var skins = window.TR_SKINS || [];
+    function modeName(t) { return t.mode === 'auto' ? '跟随系统' : (t.mode === 'dark' ? '深色' : '浅色'); }
+
+    // ---- 外观 ----
+    skins.forEach(function (s) {
+      var el = document.createElement('article');
+      el.className = 'skincard';
+      el.setAttribute('data-skin-card', s.id);
+      el.setAttribute('data-skin', s.id);
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', '使用外观：' + s.name);
+      el.innerHTML =
+        '<div class="sc-head"><b>' + s.name + '</b><span class="tc-en">' + s.id + '</span>' +
+        '<span class="sc-cur" hidden>当前</span></div>' +
+        '<p class="sc-note">' + s.hint + '</p>' +
+        '<div class="sc-stage"><div class="pv-card">' +
+          '<div class="pv-title">MTF群岛 · 同城名录</div>' +
+          '<p class="pv-text">面层、分隔线、按钮的质感都在这一小块里。</p>' +
+          '<div class="pv-chips"><span class="chip on">全部</span><span class="chip">医疗向</span><span class="badge">12</span></div>' +
+          '<div class="pv-row"><button class="btn" type="button">主要按钮</button><button class="btn ghost" type="button">次要</button></div>' +
+        '</div></div>';
+      function pick() { window.TR_applySkin(s.id); }
+      el.addEventListener('click', pick);
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+      skinGrid.appendChild(el);
+    });
+
+    // ---- 配色 ----
+    list.forEach(function (t) {
+      var el = document.createElement('article');
+      el.className = 'tcard';
+      el.setAttribute('data-theme-card', t.id);
+      el.setAttribute('data-color-theme', t.id === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'github-dark' : 'github-light') : t.id);
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', '使用配色：' + t.name);
+      el.innerHTML =
+        ((t.id === 'mtf' || t.id === 'mtf-night') ? '<div class="flagbar"></div>' : '') +
+        '<div class="tc-head"><b>' + t.name + '</b><span class="tc-en">' + t.en + '</span>' +
+        '<span class="tc-mode">' + modeName(t) + '</span><span class="tc-cur" hidden>当前</span></div>' +
+        '<div class="pv">' +
+          '<div class="pv-title">MTF群岛 · 同城名录</div>' +
+          '<p class="pv-text">正文的灰度、链接的颜色、分隔线的轻重，都在这个预览里。<a href="javascript:void 0">站内链接</a></p>' +
+          '<div class="pv-chips"><span class="chip on">全部</span><span class="chip">医疗向</span><span class="chip">文化作品</span><span class="badge">12</span></div>' +
+          '<div class="pv-card">' +
+            '<div class="pv-row"><button class="btn" type="button">主要按钮</button><button class="btn ghost" type="button">次要</button></div>' +
+            '<input type="text" value="输入框示例" readonly aria-label="输入框示例">' +
+            '<div class="notice calm pv-notice">提示条：联系方式默认只有你批准的人能看见。</div>' +
+          '</div>' +
+        '</div>';
+      function pick() { window.TR_applyTheme(t.id); }
+      el.addEventListener('click', pick);
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+      grid.appendChild(el);
+    });
+    // 过滤
+    Array.prototype.forEach.call(bar.querySelectorAll('.chip[data-f]'), function (b) {
+      b.addEventListener('click', function () {
+        Array.prototype.forEach.call(bar.querySelectorAll('.chip[data-f]'), function (x) { x.classList.toggle('on', x === b); });
+        var f = b.dataset.f;
+        var shown = 0;
+        Array.prototype.forEach.call(grid.children, function (c) {
+          var id = c.getAttribute('data-theme-card');
+          var t = id === 'auto' ? window.TR_AUTO : (window.TR_THEMES || []).filter(function (x) { return x.id === id; })[0];
+          var ok = f === 'all' || (f === 'auto' ? id === 'auto' : (t && t.mode === f));
+          c.style.display = ok ? '' : 'none';
+          if (ok) shown++;
+        });
+        count.textContent = '当前显示 ' + shown + ' 套';
+      });
+    });
+    count.textContent = '当前显示 ' + grid.children.length + ' 套';
+    // 首次绘制时把「当前」标记上
+    window.dispatchEvent(new CustomEvent('tr-theme'));
+    window.dispatchEvent(new CustomEvent('tr-skin'));
+  }
+  window.TR_buildGallery = buildGallery;
+  document.addEventListener('DOMContentLoaded', function () { if (window.TR_THEMES) buildGallery(); });
+  window.addEventListener('tr-theme', function () {
+    var pref = window.TR_themePref ? window.TR_themePref() : 'paper';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-card]'), function (el) {
+      var on = el.getAttribute('data-theme-card') === pref;
+      el.classList.toggle('on', on);
+      var tag = el.querySelector('.tc-cur'); if (tag) tag.hidden = !on;
+    });
+  });
+  window.addEventListener('tr-skin', function () {
+    var cur = window.TR_skinPref ? window.TR_skinPref() : 'paper';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-skin-card]'), function (el) {
+      var on = el.getAttribute('data-skin-card') === cur;
+      el.classList.toggle('on', on);
+      var tag = el.querySelector('.sc-cur'); if (tag) tag.hidden = !on;
+    });
+  });
+</script>
+<footer><div class="wrap">
+  <span class="tr-sig"><span data-trans-flag></span><span class="tr-ver" data-site-version></span></span>
+</div></footer>
+<script src="/version.js?v=20261210a"></script>
+</body>
+</html>
