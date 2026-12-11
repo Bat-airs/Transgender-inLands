@@ -27,6 +27,11 @@ export interface PostItem {
   tags: string[];
   images: PostImage[];
   comment_count: number;
+  like_count?: number;
+  liked?: boolean;
+  bookmark_count?: number;
+  bookmarked?: boolean;
+  bookmarked_at?: number;
   status?: string;
   created_at: number;
   updated_at?: number;

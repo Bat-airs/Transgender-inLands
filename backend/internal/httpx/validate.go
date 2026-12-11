@@ -20,9 +20,9 @@ type FieldError struct {
 	Message  string `json:"message"`
 }
 
-// ValidationErrorResponse 为 HTTP 422 统一响应体，既保留兼容旧客户端的 detail，也提供逐字段定位的 errors 数组。
+// ValidationErrorResponse 为 HTTP 422 统一响应体：使用标准 error 对象承载首个出错参数，并附带完整 errors 数组。
 type ValidationErrorResponse struct {
-	Detail string       `json:"detail"`
+	Error  ErrorBody    `json:"error"`
 	Errors []FieldError `json:"errors"`
 }
 
@@ -66,12 +66,25 @@ func SendValidationErrors(c *gin.Context, errs []FieldError) {
 			parts = append(parts, e.Message)
 		}
 	}
-	detail := "字段校验未通过"
+	msg := "字段校验未通过"
 	if len(parts) > 0 {
-		detail = "字段校验未通过：" + strings.Join(parts, "；")
+		msg = "字段校验未通过：" + strings.Join(parts, "；")
+	}
+	firstParam := ""
+	firstCode := "validation_error"
+	if len(errs) > 0 {
+		firstParam = errs[0].Field
+		if errs[0].Code != "" {
+			firstCode = errs[0].Code
+		}
 	}
 	c.AbortWithStatusJSON(http.StatusUnprocessableEntity, ValidationErrorResponse{
-		Detail: detail,
+		Error: ErrorBody{
+			Message: msg,
+			Type:    strPtr("invalid_request_error"),
+			Param:   strPtr(firstParam),
+			Code:    firstCode,
+		},
 		Errors: errs,
 	})
 }

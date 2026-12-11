@@ -50,10 +50,12 @@ import TagRoundedIcon from "@mui/icons-material/TagRounded";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import { getServerSession } from "~/lib/server/auth.server";
 import { backendServerGet } from "~/lib/server/inlands-gateway.server";
+import { hasPermission, RBAC_PERMS } from "~/lib/contracts/rbac";
 import { ApiClientError, backendRequest, backendUploadFile } from "~/lib/client/api";
 import { useAppSession } from "~/lib/client/session-context";
 import { AdaptiveDialog } from "~/components/AdaptiveDialog";
 import { MarkdownView } from "~/components/MarkdownView";
+import { PostEngagementActions } from "~/components/PostEngagementActions";
 import { PostMenuAndReport } from "~/components/PostMenuAndReport";
 import {
   buildDraftSnapshot,
@@ -88,7 +90,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     backendServerGet<{ tags: PostTag[] }>("tags", session?.accessToken).catch(() => ({
       tags: [],
     })),
-    session?.accessToken
+    session?.accessToken && hasPermission(session, RBAC_PERMS.POSTS_WRITE)
       ? backendServerGet<{ drafts: PostDraft[] }>(
           "posts/drafts",
           session.accessToken,
@@ -487,24 +489,36 @@ export default function FeedPage() {
           </Typography>
         </Box>
         {session ? (
-          <Stack direction="row" spacing={1.25} sx={{ flexShrink: 0, alignItems: "center" }}>
-            <Badge badgeContent={drafts.length} color="primary" max={20}>
+          hasPermission(session, RBAC_PERMS.POSTS_WRITE) ? (
+            <Stack direction="row" spacing={1.25} sx={{ flexShrink: 0, alignItems: "center" }}>
+              <Badge badgeContent={drafts.length} color="primary" max={20}>
+                <Button
+                  variant="outlined"
+                  startIcon={<DraftsOutlinedIcon />}
+                  onClick={() => setDraftsOpen(true)}
+                >
+                  草稿箱
+                </Button>
+              </Badge>
               <Button
-                variant="outlined"
-                startIcon={<DraftsOutlinedIcon />}
-                onClick={() => setDraftsOpen(true)}
+                variant="contained"
+                startIcon={<EditNoteRoundedIcon />}
+                onClick={handleOpenNewComposer}
               >
-                草稿箱
+                发布动态
               </Button>
-            </Badge>
+            </Stack>
+          ) : (
             <Button
+              component={Link}
+              to="/gate?from=/feed"
               variant="contained"
               startIcon={<EditNoteRoundedIcon />}
-              onClick={handleOpenNewComposer}
+              sx={{ flexShrink: 0 }}
             >
-              发布动态
+              通过准入答题即可发帖
             </Button>
-          </Stack>
+          )
         ) : (
           <Button
             component={Link}
@@ -789,7 +803,7 @@ export default function FeedPage() {
 
                       <Stack
                         direction="row"
-                        spacing={2}
+                        spacing={1.5}
                         sx={{ mt: 1.25, alignItems: "center", color: "text.secondary" }}
                         onClick={(e) => e.stopPropagation()}
                       >
@@ -808,6 +822,13 @@ export default function FeedPage() {
                         >
                           {p.comment_count ?? 0}
                         </Button>
+                        <PostEngagementActions
+                          postId={p.post_id}
+                          initialLiked={Boolean(p.liked)}
+                          initialLikeCount={p.like_count ?? 0}
+                          initialBookmarked={Boolean(p.bookmarked)}
+                          initialBookmarkCount={p.bookmark_count ?? 0}
+                        />
                         <Tooltip title="复制帖子链接">
                           <IconButton
                             size="small"

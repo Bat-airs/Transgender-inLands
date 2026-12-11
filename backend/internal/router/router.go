@@ -11,6 +11,7 @@ import (
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/posts"
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/profiles"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
+	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
 
@@ -18,12 +19,13 @@ func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCCli
 	r := gin.New()
 	r.Use(gin.Logger(), gin.Recovery())
 
-	mw := &auth.Middleware{Verifier: verifier, Store: st}
-	authH := &authdomain.Handler{Store: st, OIDC: oidcClient}
+	rbacSvc := rbac.NewService(st)
+	mw := &auth.Middleware{Verifier: verifier, Store: st, RBAC: rbacSvc}
+	authH := &authdomain.Handler{Store: st, OIDC: oidcClient, RBAC: rbacSvc}
 	profH := &profiles.Handler{Store: st}
 	postH := &posts.Handler{Store: st, UploadDir: uploadDir}
-	commH := &community.Handler{Store: st, Hub: community.NewChatHub(st)}
-	adminH := &admindomain.Handler{Store: st}
+	commH := &community.Handler{Store: st, Hub: community.NewChatHub(st), RBAC: rbacSvc}
+	adminH := &admindomain.Handler{Store: st, RBAC: rbacSvc}
 
 	api := r.Group("/backend-api")
 	{
@@ -54,10 +56,11 @@ func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCCli
 		api.POST("/auth/sessions/revoke", mw.RequireServiceScope("session:revoke"), authH.RevokeServiceSession)
 		api.POST("/auth/oauth2/end_session", mw.RequireServiceScope("auth:oidc:logout"), authH.BackchannelLogout)
 
-		// 用户会话管理
-		api.GET("/auth/sessions", mw.RequireUserScope("sessions:read"), authH.ListSessions)
-		api.DELETE("/auth/sessions", mw.RequireUserScope("sessions:write"), authH.RevokeOtherSessions)
-		api.DELETE("/auth/sessions/:session_id", mw.RequireUserScope("sessions:write"), authH.RevokeOneSession)
+		// 用户会话与自身实时权限快照（pending_gate 未过门禁用户可用）
+		api.GET("/auth/permissions", mw.RequirePermission("sessions:read", rbac.PermAuthSessionManage), authH.GetMyPermissions)
+		api.GET("/auth/sessions", mw.RequirePermission("sessions:read", rbac.PermAuthSessionManage), authH.ListSessions)
+		api.DELETE("/auth/sessions", mw.RequirePermission("sessions:write", rbac.PermAuthSessionManage), authH.RevokeOtherSessions)
+		api.DELETE("/auth/sessions/:session_id", mw.RequirePermission("sessions:write", rbac.PermAuthSessionManage), authH.RevokeOneSession)
 
 		// 站点公共只读数据（供 React Router Server Loader 直接读取）
 		api.GET("/site/config", profH.SiteConfig)
@@ -65,67 +68,74 @@ func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCCli
 		api.GET("/site/stats", profH.SiteStats)
 		api.GET("/memorials", profH.ListMemorials)
 
-		// 群岛名录与扩展资料（/profiles/me 静态路径先于 :user_id 注册）
+		// 群岛名录与扩展资料（写资料受 RBAC 门禁权限 profile:write:self 保护）
 		api.GET("/profiles", mw.OptionalUser("profiles:read"), profH.ListProfiles)
-		api.GET("/profiles/me", mw.RequireUserScope("profiles:read"), profH.GetMe)
-		api.PATCH("/profiles/me", mw.RequireUserScope("profiles:write"), profH.PatchMe)
-		api.POST("/profiles/me/panic", mw.RequireUserScope("profiles:write"), profH.TogglePanic)
-		api.PUT("/profiles/me/home", mw.RequireUserScope("profiles:write"), profH.SaveMyHome)
-		api.DELETE("/profiles/me", mw.RequireUserScope("profiles:write"), profH.DeleteMe)
+		api.GET("/profiles/me", mw.RequirePermission("profiles:read", rbac.PermProfileReadSelf), profH.GetMe)
+		api.PATCH("/profiles/me", mw.RequirePermission("profiles:write", rbac.PermProfileWriteSelf), profH.PatchMe)
+		api.POST("/profiles/me/panic", mw.RequirePermission("profiles:write", rbac.PermProfileWriteSelf), profH.TogglePanic)
+		api.PUT("/profiles/me/home", mw.RequirePermission("profiles:write", rbac.PermProfileWriteSelf), profH.SaveMyHome)
+		api.DELETE("/profiles/me", mw.RequirePermission("profiles:write", rbac.PermProfileReadSelf), profH.DeleteMe)
 		api.GET("/profiles/:user_id", mw.OptionalUser("profiles:read"), profH.GetPublicProfile)
 
-		// 准入答题
-		api.GET("/quiz/gate", mw.RequireUserScope("quiz:read"), commH.GetGatePaper)
-		api.POST("/quiz/gate/submissions", mw.RequireUserScope("quiz:write"), commH.SubmitGate)
+		// 准入答题（pending_gate 角色的核心解锁入口）
+		api.GET("/quiz/gate", mw.RequirePermission("quiz:read", rbac.PermGateQuizTake), commH.GetGatePaper)
+		api.POST("/quiz/gate/submissions", mw.RequirePermission("quiz:write", rbac.PermGateQuizTake), commH.SubmitGate)
 
-		// 广场帖子、草稿、Tag、图片上传、不感兴趣、举报与评论串
+		// 广场帖子、草稿、Tag、图片上传、不感兴趣、举报与评论串（写操作受门禁 RBAC 保护）
 		api.GET("/tags", postH.ListTags)
-		api.POST("/files", mw.RequireUserScope("posts:write"), postH.UploadFile)
+		api.POST("/files", mw.RequirePermission("posts:write", rbac.PermFilesUpload), postH.UploadFile)
 		api.GET("/files/:file_id", postH.ServeFile)
 		api.GET("/posts", mw.OptionalUser("posts:read"), postH.ListPosts)
-		api.GET("/posts/drafts", mw.RequireUserScope("posts:read"), postH.ListDrafts)
-		api.POST("/posts", mw.RequireUserScope("posts:write"), postH.UpsertPost)
+		api.GET("/posts/drafts", mw.RequirePermission("posts:read", rbac.PermPostsWrite), postH.ListDrafts)
+		api.POST("/posts", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.UpsertPost)
 		api.GET("/posts/:post_id", mw.OptionalUser("posts:read"), postH.GetPost)
-		api.DELETE("/posts/:post_id", mw.RequireUserScope("posts:write"), postH.DeletePost)
-		api.POST("/posts/:post_id/not-interested", mw.RequireUserScope("posts:write"), postH.MarkNotInterested)
-		api.DELETE("/posts/:post_id/not-interested", mw.RequireUserScope("posts:write"), postH.UndoNotInterested)
+		api.DELETE("/posts/:post_id", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.DeletePost)
+		api.POST("/posts/:post_id/not-interested", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.MarkNotInterested)
+		api.DELETE("/posts/:post_id/not-interested", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.UndoNotInterested)
+		api.POST("/posts/:post_id/like", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.LikePost)
+		api.DELETE("/posts/:post_id/like", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.UnlikePost)
+		api.POST("/posts/:post_id/bookmark", mw.RequirePermission("posts:read", rbac.PermProfileReadSelf), postH.BookmarkPost)
+		api.DELETE("/posts/:post_id/bookmark", mw.RequirePermission("posts:read", rbac.PermProfileReadSelf), postH.UnbookmarkPost)
+		api.GET("/bookmarks", mw.RequirePermission("posts:read", rbac.PermProfileReadSelf), postH.ListBookmarks)
 		api.GET("/posts/:post_id/comments", mw.OptionalUser("posts:read"), postH.ListComments)
-		api.POST("/posts/:post_id/comments", mw.RequireUserScope("posts:write"), postH.CreateComment)
-		api.DELETE("/posts/:post_id/comments/:cmt_id", mw.RequireUserScope("posts:write"), postH.DeleteComment)
-		api.POST("/reports", mw.RequireUserScope("social:write"), postH.CreateReport)
+		api.POST("/posts/:post_id/comments", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.CreateComment)
+		api.DELETE("/posts/:post_id/comments/:cmt_id", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.DeleteComment)
+		api.POST("/reports", mw.RequirePermission("social:write", rbac.PermSocialUse), postH.CreateReport)
 
-		// 漂流瓶
-		api.GET("/meet/bottles", mw.RequireUserScope("meet:read"), commH.ListBottles)
-		api.POST("/meet/bottles", mw.RequireUserScope("meet:write"), commH.TossBottle)
-		api.DELETE("/meet/bottles/:bottle_id", mw.RequireUserScope("meet:write"), commH.DeleteBottle)
+		// 漂流瓶（受门禁 RBAC 保护）
+		api.GET("/meet/bottles", mw.RequirePermission("meet:read", rbac.PermMeetUse), commH.ListBottles)
+		api.POST("/meet/bottles", mw.RequirePermission("meet:write", rbac.PermMeetUse), commH.TossBottle)
+		api.DELETE("/meet/bottles/:bottle_id", mw.RequirePermission("meet:write", rbac.PermMeetUse), commH.DeleteBottle)
 
-		// 好友与聊天
-		api.GET("/friends", mw.RequireUserScope("social:read"), commH.ListFriends)
-		api.POST("/friend-requests", mw.RequireUserScope("social:write"), commH.CreateFriendRequest)
-		api.GET("/chat/conversations", mw.RequireUserScope("chat:read"), commH.ListConversations)
-		api.POST("/chat/conversations", mw.RequireUserScope("chat:write"), commH.CreateOrGetDMConversation)
-		api.GET("/chat/conversations/:conv_id/messages", mw.RequireUserScope("chat:read"), commH.ListMessages)
-		api.POST("/chat/conversations/:conv_id/messages", mw.RequireUserScope("chat:write"), commH.SendMessage)
-		api.GET("/chat/events", mw.RequireUserScope("chat:read"), commH.StreamChatEvents)
+		// 好友与聊天（受门禁 RBAC 保护）
+		api.GET("/friends", mw.RequirePermission("social:read", rbac.PermSocialUse), commH.ListFriends)
+		api.POST("/friend-requests", mw.RequirePermission("social:write", rbac.PermSocialUse), commH.CreateFriendRequest)
+		api.GET("/chat/conversations", mw.RequirePermission("chat:read", rbac.PermChatUse), commH.ListConversations)
+		api.POST("/chat/conversations", mw.RequirePermission("chat:write", rbac.PermChatUse), commH.CreateOrGetDMConversation)
+		api.GET("/chat/conversations/:conv_id/messages", mw.RequirePermission("chat:read", rbac.PermChatUse), commH.ListMessages)
+		api.POST("/chat/conversations/:conv_id/messages", mw.RequirePermission("chat:write", rbac.PermChatUse), commH.SendMessage)
+		api.GET("/chat/events", mw.RequirePermission("chat:read", rbac.PermChatUse), commH.StreamChatEvents)
 
-		// 鱼板币与工单
-		api.GET("/coins", mw.RequireUserScope("coins:read"), commH.GetCoins)
-		api.POST("/coins/checkins", mw.RequireUserScope("coins:write"), commH.Checkin)
-		api.GET("/tickets", mw.RequireUserScope("tickets:read"), commH.ListTickets)
-		api.POST("/tickets", mw.RequireUserScope("tickets:write"), commH.CreateTicket)
+		// 鱼板币（受门禁保护）与工单（允许 pending_gate 申诉求助）
+		api.GET("/coins", mw.RequirePermission("coins:read", rbac.PermCoinsUse), commH.GetCoins)
+		api.POST("/coins/checkins", mw.RequirePermission("coins:write", rbac.PermCoinsUse), commH.Checkin)
+		api.GET("/tickets", mw.RequirePermission("tickets:read", rbac.PermTicketsUse), commH.ListTickets)
+		api.POST("/tickets", mw.RequirePermission("tickets:write", rbac.PermTicketsUse), commH.CreateTicket)
 
-		// 管理后台（严格要求 admin:* scope 且数据库 users.is_admin = 1）
-		api.GET("/admin/overview", mw.RequireAdminScope("admin:read"), adminH.Overview)
-		api.GET("/admin/users", mw.RequireAdminScope("admin:read"), adminH.ListUsers)
-		api.PATCH("/admin/users/:user_id", mw.RequireAdminScope("admin:write"), adminH.PatchUser)
-		api.GET("/admin/reports", mw.RequireAdminScope("admin:read"), adminH.ListReports)
-		api.PATCH("/admin/reports/:report_id", mw.RequireAdminScope("admin:write"), adminH.HandleReport)
-		api.GET("/admin/tickets", mw.RequireAdminScope("admin:read"), adminH.ListTickets)
-		api.POST("/admin/tickets/:ticket_id/replies", mw.RequireAdminScope("admin:write"), adminH.ReplyTicket)
-		api.GET("/admin/config", mw.RequireAdminScope("admin:read"), adminH.GetConfig)
-		api.PUT("/admin/config", mw.RequireAdminScope("admin:write"), adminH.UpdateConfig)
-		api.GET("/admin/quiz", mw.RequireAdminScope("admin:read"), adminH.ListQuiz)
-		api.PATCH("/admin/quiz/:qst_id", mw.RequireAdminScope("admin:write"), adminH.PatchQuiz)
+		// 管理后台（精细化 RBAC 权限点控制）
+		api.GET("/admin/overview", mw.RequirePermission("admin:read", rbac.PermAdminAccess), adminH.Overview)
+		api.GET("/admin/users", mw.RequirePermission("admin:read", rbac.PermAdminUsers), adminH.ListUsers)
+		api.PATCH("/admin/users/:user_id", mw.RequirePermission("admin:write", rbac.PermAdminUsers), adminH.PatchUser)
+		api.PUT("/admin/users/:user_id/roles", mw.RequirePermission("admin:write", rbac.PermAdminRBACManage), adminH.SetUserRoles)
+		api.GET("/admin/rbac/roles", mw.RequirePermission("admin:read", rbac.PermAdminAccess), adminH.ListRBACRoles)
+		api.GET("/admin/reports", mw.RequirePermission("admin:read", rbac.PermAdminReview), adminH.ListReports)
+		api.PATCH("/admin/reports/:report_id", mw.RequirePermission("admin:write", rbac.PermAdminReview), adminH.HandleReport)
+		api.GET("/admin/tickets", mw.RequirePermission("admin:read", rbac.PermAdminUsers), adminH.ListTickets)
+		api.POST("/admin/tickets/:ticket_id/replies", mw.RequirePermission("admin:write", rbac.PermAdminUsers), adminH.ReplyTicket)
+		api.GET("/admin/config", mw.RequirePermission("admin:read", rbac.PermAdminSystem), adminH.GetConfig)
+		api.PUT("/admin/config", mw.RequirePermission("admin:write", rbac.PermAdminSystem), adminH.UpdateConfig)
+		api.GET("/admin/quiz", mw.RequirePermission("admin:read", rbac.PermAdminOps), adminH.ListQuiz)
+		api.PATCH("/admin/quiz/:qst_id", mw.RequirePermission("admin:write", rbac.PermAdminOps), adminH.PatchQuiz)
 	}
 
 	r.NoRoute(func(c *gin.Context) {

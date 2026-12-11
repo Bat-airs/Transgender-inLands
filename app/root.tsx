@@ -1,18 +1,17 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { CacheProvider } from "@emotion/react";
 import {
-  isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
   useLoaderData,
+  useRouteLoaderData,
+  type LinksFunction,
   type LoaderFunctionArgs,
 } from "react-router";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Typography from "@mui/material/Typography";
 import { SnackbarProvider } from "notistack";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -20,8 +19,15 @@ import "dayjs/locale/zh-cn";
 import { getServerSession, type AppSession } from "~/lib/server/auth.server";
 import { AppSessionProvider } from "~/lib/client/session-context";
 import { WorkspaceThemeProvider } from "~/lib/theme/theme-context";
+import { getEmotionCache, THEME_PREPAINT_SCRIPT } from "~/lib/theme/emotion-cache";
+import ssrBaseHref from "~/styles/ssr-base.css?url";
+import { ErrorView } from "~/components/ErrorView";
 import { MuiToastContent } from "~/components/MuiToastContent";
 import { WorkspaceShell } from "~/components/WorkspaceShell";
+
+export const links: LinksFunction = () => [
+  { rel: "stylesheet", href: ssrBaseHref },
+];
 
 /**
  * 阻止 React Router 在客户端导航、筛选与 revalidate 的 .data 请求中重跑 root loader，
@@ -42,18 +48,33 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<{
 }
 
 export function Layout({ children }: { children: ReactNode }) {
+  const [emotionCache] = useState(() => getEmotionCache());
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+
+  useEffect(() => {
+    const lang = window.navigator.language;
+    if (lang) {
+      document.documentElement.lang = lang.startsWith("zh") ? "zh-CN" : "en";
+    }
+  }, []);
+
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>MTF群岛</title>
         <link rel="icon" href="/favicon.ico" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_PREPAINT_SCRIPT }} />
         <Meta />
         <Links />
       </head>
       <body>
-        {children}
+        <CacheProvider value={emotionCache}>
+          <WorkspaceThemeProvider reducedMotion={reducedMotion}>
+            {children}
+          </WorkspaceThemeProvider>
+        </CacheProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -67,65 +88,47 @@ export default function App() {
     loaderData && "session" in loaderData ? (loaderData.session ?? null) : null;
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 
-  useEffect(() => {
-    const lang = window.navigator.language;
-    if (lang) {
-      document.documentElement.lang = lang.startsWith("zh") ? "zh-CN" : "en";
-    }
-  }, []);
-
   return (
     <AppSessionProvider initialSession={initialSession}>
       {(session) => (
-        <WorkspaceThemeProvider reducedMotion={reducedMotion}>
-          <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="zh-cn">
-            <SnackbarProvider
-              anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-              maxSnack={3}
-              autoHideDuration={6000}
-              preventDuplicate
-              transitionDuration={reducedMotion ? 0 : undefined}
-              Components={{
-                default: MuiToastContent,
-                info: MuiToastContent,
-                success: MuiToastContent,
-                warning: MuiToastContent,
-                error: MuiToastContent,
-              }}
-            >
-              <WorkspaceShell session={session} reducedMotion={reducedMotion}>
-                <Outlet />
-              </WorkspaceShell>
-            </SnackbarProvider>
-          </LocalizationProvider>
-        </WorkspaceThemeProvider>
+        <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="zh-cn">
+          <SnackbarProvider
+            anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+            maxSnack={3}
+            autoHideDuration={6000}
+            preventDuplicate
+            transitionDuration={reducedMotion ? 0 : undefined}
+            Components={{
+              default: MuiToastContent,
+              info: MuiToastContent,
+              success: MuiToastContent,
+              warning: MuiToastContent,
+              error: MuiToastContent,
+            }}
+          >
+            <WorkspaceShell session={session} reducedMotion={reducedMotion}>
+              <Outlet />
+            </WorkspaceShell>
+          </SnackbarProvider>
+        </LocalizationProvider>
       )}
     </AppSessionProvider>
   );
 }
 
 export function ErrorBoundary({ error }: { error: unknown }) {
-  let title = "页面加载出错";
-  let detail = "请刷新页面或返回首页重试。";
-
-  if (isRouteErrorResponse(error)) {
-    title = error.status === 404 ? "页面不存在 (404)" : `错误 (${error.status})`;
-    detail = typeof error.data === "string" ? error.data : error.statusText;
-  } else if (error instanceof Error) {
-    detail = error.message;
-  }
+  const rootData = useRouteLoaderData<typeof loader>("root");
+  const initialSession =
+    rootData && "session" in rootData ? (rootData.session ?? null) : null;
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 
   return (
-    <Box sx={{ p: 4, maxWidth: 640, mx: "auto", textAlign: "center" }}>
-      <Typography variant="h5" gutterBottom sx={{ fontWeight: 700 }}>
-        {title}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        {detail}
-      </Typography>
-      <Button variant="contained" href="/">
-        返回群岛首页
-      </Button>
-    </Box>
+    <AppSessionProvider initialSession={initialSession}>
+      {(session) => (
+        <WorkspaceShell session={session} reducedMotion={reducedMotion}>
+          <ErrorView error={error} />
+        </WorkspaceShell>
+      )}
+    </AppSessionProvider>
   );
 }

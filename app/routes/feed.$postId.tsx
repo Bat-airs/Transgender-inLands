@@ -26,11 +26,14 @@ import IosShareRoundedIcon from "@mui/icons-material/IosShareRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import ReplyRoundedIcon from "@mui/icons-material/ReplyRounded";
 import { isProjectIdentifier } from "~/lib/contracts/identifiers";
+import { hasPermission, RBAC_PERMS } from "~/lib/contracts/rbac";
 import { getServerSession } from "~/lib/server/auth.server";
 import { backendServerGet } from "~/lib/server/inlands-gateway.server";
 import { ApiClientError, backendRequest } from "~/lib/client/api";
 import { useAppSession } from "~/lib/client/session-context";
+import { GateRequiredView } from "~/components/GateRequiredView";
 import { MarkdownView } from "~/components/MarkdownView";
+import { PostEngagementActions } from "~/components/PostEngagementActions";
 import { PostMenuAndReport } from "~/components/PostMenuAndReport";
 import {
   formatDetailTime,
@@ -369,7 +372,7 @@ export default function FeedPostDetailPage() {
 
           <Stack
             direction="row"
-            spacing={3}
+            spacing={2}
             sx={{ pt: 1.25, alignItems: "center", color: "text.secondary" }}
           >
             <Button
@@ -381,6 +384,13 @@ export default function FeedPostDetailPage() {
             >
               {comments.length} 条回复
             </Button>
+            <PostEngagementActions
+              postId={post.post_id}
+              initialLiked={Boolean(post.liked)}
+              initialLikeCount={post.like_count ?? 0}
+              initialBookmarked={Boolean(post.bookmarked)}
+              initialBookmarkCount={post.bookmark_count ?? 0}
+            />
             <Tooltip title="复制帖子链接">
               <IconButton
                 size="small"
@@ -405,6 +415,13 @@ export default function FeedPostDetailPage() {
           sx={{ px: { xs: 2, sm: 3 }, py: 2 }}
         >
           {session ? (
+            !hasPermission(session, RBAC_PERMS.POSTS_WRITE) ? (
+              <GateRequiredView
+                compact
+                featureName="发表评论与回复"
+                description="完成准入答题成为正式成员后，即可参与帖子讨论。"
+              />
+            ) : (
             <Stack spacing={1.25}>
               {replyTarget && (
                 <Stack direction="row" spacing={1} sx={{ alignItems: "center", pl: 6.5 }}>
@@ -467,6 +484,7 @@ export default function FeedPostDetailPage() {
                 </Button>
               </Stack>
             </Stack>
+            )
           ) : (
             <Stack
               direction="row"

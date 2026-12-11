@@ -33,16 +33,24 @@ Token 无效或过期、scope 不足、会话撤销等错误使用结构化 `err
 
 ### 业务及通用错误
 
-业务校验、资源不存在、请求格式错误、服务不可用等错误使用 `detail` 字符串。例如资源不存在返回 HTTP `404`：
+业务校验、资源不存在、权限不足、请求格式错误、服务不可用等错误统一使用结构化 `error` 对象。例如资源不存在返回 HTTP `404`：
 
 ```json
 {
-  "detail": "The requested resource was not found."
+  "error": {
+    "message": "The requested resource was not found.",
+    "type": "not_found_error",
+    "param": null,
+    "code": "not_found"
+  }
 }
 ```
 
-- `detail` 必须是人类可读的错误文案，不得直接返回内部错误码或堆栈信息。
-- 缺少必需 Token 是鉴权错误的特殊情况：返回 HTTP `401` 和 `{ "detail": "Unauthorized" }`。
+- `error.message` 是人类可读的错误文案，不得直接返回内部堆栈信息；
+- `error.type` 标识错误类别（如 `invalid_request_error`、`authentication_error`、`permission_error`、`not_found_error`、`conflict_error`、`rate_limit_error`、`api_error`）；
+- `error.param` 指出出错的参数字段名，无具体字段时为 `null`；HTTP `422` 多字段校验错误可额外附带 `errors` 数组；
+- `error.code` 为机器可读业务错误码（如 `not_found`、`gate_required`、`forbidden`、`invalid_request` 等）；
+- 缺少必需 Token 返回 HTTP `401` 与 `{ "error": { "message": "Unauthorized", "type": "authentication_error", "param": null, "code": "unauthorized" } }`。
 
 ## 标识符与 Prefix Registry
 

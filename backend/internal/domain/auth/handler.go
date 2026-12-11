@@ -11,6 +11,7 @@ import (
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
+	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
 
@@ -22,6 +23,7 @@ const (
 type Handler struct {
 	Store *store.Store
 	OIDC  *auth.OIDCClient
+	RBAC  *rbac.Service
 }
 
 type callbackBody struct {
@@ -208,6 +210,24 @@ func (h *Handler) Callback(c *gin.Context) {
 		return
 	}
 
+	if h.RBAC != nil {
+		_ = h.RBAC.EnsureInitialRoles(ctx, userID, hasAdminClaim, claimAdmin)
+	}
+	var snap *rbac.Snapshot
+	if h.RBAC != nil {
+		snap, _ = h.RBAC.ResolveUser(ctx, userID)
+	}
+	effAdmin := isAdmin
+	effGatePassed := false
+	roles := []string{rbac.RolePendingGate}
+	perms := []string{}
+	if snap != nil {
+		effAdmin = snap.IsAdmin
+		effGatePassed = snap.GatePassed
+		roles = snap.Roles
+		perms = snap.Permissions
+	}
+
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{
 		"user": gin.H{
@@ -220,7 +240,10 @@ func (h *Handler) Callback(c *gin.Context) {
 		"session_id":      sessionID,
 		"expires_at":      expiresAt,
 		"is_new_user":     isNew,
-		"is_admin":        isAdmin,
+		"is_admin":        effAdmin,
+		"gate_passed":     effGatePassed,
+		"roles":           roles,
+		"permissions":     perms,
 		"profile_version": profileVersion,
 	})
 }
@@ -327,6 +350,9 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 				prof.Name, prof.DisplayName, prof.Email, prof.Avatar, isAdmin, profileVersion, now, userID,
 			)
 		}
+		if freshProf.IsAdmin != nil && h.RBAC != nil {
+			_ = h.RBAC.EnsureInitialRoles(ctx, userID, true, *freshProf.IsAdmin)
+		}
 		if newEnc, err := h.OIDC.EncryptCredentials(freshCreds); err == nil && newEnc != "" {
 			_, _ = h.Store.DB.ExecContext(ctx,
 				`UPDATE auth_sessions SET oidc_credentials_enc = ?, last_profile_refresh_at = ?, last_seen_at = ? WHERE session_id = ?`,
@@ -343,15 +369,48 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 		_, _ = h.Store.DB.ExecContext(ctx, `UPDATE auth_sessions SET last_seen_at = ? WHERE session_id = ?`, now, sessionID)
 	}
 
+	var snap *rbac.Snapshot
+	if h.RBAC != nil {
+		snap, _ = h.RBAC.ResolveUser(ctx, userID)
+	}
+	effAdmin := isAdmin
+	effGatePassed := false
+	roles := []string{rbac.RolePendingGate}
+	perms := []string{}
+	if snap != nil {
+		effAdmin = snap.IsAdmin
+		effGatePassed = snap.GatePassed
+		roles = snap.Roles
+		perms = snap.Permissions
+	}
+
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{
 		"user_id":         userID,
 		"session_id":      sessionID,
 		"profile_version": profileVersion,
-		"is_admin":        isAdmin,
+		"is_admin":        effAdmin,
+		"gate_passed":     effGatePassed,
+		"roles":           roles,
+		"permissions":     perms,
 		"profile":         prof,
 		"retry_after_ms":  retryAfterMs,
 	})
+}
+
+// GET /backend-api/auth/permissions (user permission: auth:session:manage)
+func (h *Handler) GetMyPermissions(c *gin.Context) {
+	userID := auth.UserID(c)
+	snap := auth.Authz(c)
+	if snap == nil && h.RBAC != nil {
+		snap, _ = h.RBAC.ResolveUser(c.Request.Context(), userID)
+	}
+	if snap == nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	httpx.NoStore(c)
+	c.JSON(http.StatusOK, snap)
 }
 
 // POST /backend-api/auth/sessions/revoke (svc scope: session:revoke)

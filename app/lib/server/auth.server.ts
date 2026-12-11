@@ -26,6 +26,9 @@ export interface AppSession {
   session_id: string;
   profile_version: number;
   is_admin?: boolean;
+  gate_passed?: boolean;
+  roles?: string[];
+  permissions?: string[];
   accessToken: string;
 }
 
@@ -259,6 +262,9 @@ export function buildAuthConfig(options?: {
           token.session_id = backendSession.sessionId;
           token.session_valid = true;
           token.is_admin = backendSession.isAdmin;
+          token.gate_passed = backendSession.gatePassed;
+          token.roles = backendSession.roles;
+          token.permissions = backendSession.permissions;
           token.profile_version = backendSession.profileVersion;
           token.name = backendSession.profile.name ?? oauthProfile.name;
           token.displayName =
@@ -282,6 +288,9 @@ export function buildAuthConfig(options?: {
         try {
           const status = await readBackendUserInfo(sub, sessionId);
           (token as Record<string, unknown>).is_admin = status.is_admin;
+          (token as Record<string, unknown>).gate_passed = status.gate_passed;
+          (token as Record<string, unknown>).roles = status.roles;
+          (token as Record<string, unknown>).permissions = status.permissions;
           if (status.profile) {
             token.name = status.profile.name;
             (token as Record<string, unknown>).displayName =
@@ -309,6 +318,13 @@ export function buildAuthConfig(options?: {
           isProjectIdentifier(t.session_id, "sess")
         ) {
           const isAdmin = t.is_admin === true;
+          const gatePassed = t.gate_passed === true || isAdmin;
+          const roles = Array.isArray(t.roles)
+            ? t.roles.filter((r): r is string => typeof r === "string")
+            : [];
+          const permissions = Array.isArray(t.permissions)
+            ? t.permissions.filter((p): p is string => typeof p === "string")
+            : [];
           const accessToken = await issueProjectApiAccessToken(
             t.sub,
             t.session_id,
@@ -360,6 +376,9 @@ export function buildAuthConfig(options?: {
                 ? t.profile_version
                 : 1,
             ...(isAdmin ? { is_admin: true } : {}),
+            gate_passed: gatePassed,
+            roles,
+            permissions,
             accessToken,
           } as unknown as typeof session;
         }
@@ -453,6 +472,13 @@ export async function getServerSession(
     profile_version:
       typeof data.profile_version === "number" ? data.profile_version : 1,
     ...(data.is_admin === true ? { is_admin: true } : {}),
+    gate_passed: data.gate_passed === true || data.is_admin === true,
+    roles: Array.isArray(data.roles)
+      ? data.roles.filter((r): r is string => typeof r === "string")
+      : [],
+    permissions: Array.isArray(data.permissions)
+      ? data.permissions.filter((p): p is string => typeof p === "string")
+      : [],
     accessToken: data.accessToken,
   };
 }

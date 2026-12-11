@@ -47,7 +47,10 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
     return { scope: null, path: "memorials" };
   }
 
-  // 会话管理
+  // 会话与自身实时权限查询
+  if (parts.length === 2 && parts[0] === "auth" && parts[1] === "permissions" && method === "GET") {
+    return { scope: "sessions:read", path: "auth/permissions" };
+  }
   if (parts.length === 2 && parts[0] === "auth" && parts[1] === "sessions" && ["GET", "DELETE"].includes(method)) {
     return { scope: method === "GET" ? "sessions:read" : "sessions:write", path: "auth/sessions" };
   }
@@ -104,6 +107,15 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
   }
   if (parts.length === 3 && parts[0] === "posts" && isProjectIdentifier(parts[1], "post") && parts[2] === "not-interested" && ["POST", "DELETE"].includes(method)) {
     return { scope: "posts:write", path: `posts/${parts[1]}/not-interested` };
+  }
+  if (parts.length === 3 && parts[0] === "posts" && isProjectIdentifier(parts[1], "post") && parts[2] === "like" && ["POST", "DELETE"].includes(method)) {
+    return { scope: "posts:write", path: `posts/${parts[1]}/like` };
+  }
+  if (parts.length === 3 && parts[0] === "posts" && isProjectIdentifier(parts[1], "post") && parts[2] === "bookmark" && ["POST", "DELETE"].includes(method)) {
+    return { scope: "posts:read", path: `posts/${parts[1]}/bookmark` };
+  }
+  if (parts.length === 1 && parts[0] === "bookmarks" && method === "GET") {
+    return { scope: "posts:read", path: "bookmarks" };
   }
   if (parts.length === 3 && parts[0] === "posts" && isProjectIdentifier(parts[1], "post") && parts[2] === "comments") {
     if (method === "GET") return { scope: null, optionalScope: "posts:read", path: `posts/${parts[1]}/comments` };
@@ -165,6 +177,12 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
   }
   if (parts.length === 3 && parts[0] === "admin" && parts[1] === "users" && isProjectIdentifier(parts[2], "user") && method === "PATCH") {
     return { scope: "admin:write", path: `admin/users/${parts[2]}` };
+  }
+  if (parts.length === 4 && parts[0] === "admin" && parts[1] === "users" && isProjectIdentifier(parts[2], "user") && parts[3] === "roles" && method === "PUT") {
+    return { scope: "admin:write", path: `admin/users/${parts[2]}/roles` };
+  }
+  if (parts.length === 3 && parts[0] === "admin" && parts[1] === "rbac" && parts[2] === "roles" && method === "GET") {
+    return { scope: "admin:read", path: "admin/rbac/roles" };
   }
   if (parts.length === 2 && parts[0] === "admin" && parts[1] === "reports" && method === "GET") {
     return { scope: "admin:read", path: "admin/reports" };
@@ -282,12 +300,14 @@ async function proxy(request: Request, splat: string) {
 
     const payload = await response.text();
     const retryAfter = response.headers.get("Retry-After");
+    const requiredAction = response.headers.get("X-Required-Action");
     return new Response(payload, {
       status: response.status,
       headers: {
         ...noStore,
         "Content-Type": "application/json; charset=utf-8",
         ...(retryAfter ? { "Retry-After": retryAfter } : {}),
+        ...(requiredAction ? { "X-Required-Action": requiredAction } : {}),
       },
     });
   } catch {

@@ -53,8 +53,24 @@ export function projectTokenIdentity(): { issuer: string; audience: string } {
   return { issuer, audience };
 }
 
+const BASE62_ALPHABET =
+  "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const IDENTIFIER_SUFFIX_LENGTH = 24;
+// 62 * 4 = 248：拒绝采样阈值，消除 256 % 62 的取模偏差，保证 [0-9a-zA-Z] 严格均匀分布。
+const MAX_UNBIASED_BYTE = 248;
+
 export function createProjectIdentifier(prefix: ProjectIdentifierPrefix): string {
-  return `${prefix}_${randomBytes(16).toString("hex")}`;
+  let suffix = "";
+  while (suffix.length < IDENTIFIER_SUFFIX_LENGTH) {
+    const buf = randomBytes(32);
+    for (let i = 0; i < buf.length && suffix.length < IDENTIFIER_SUFFIX_LENGTH; i++) {
+      const b = buf[i];
+      if (b < MAX_UNBIASED_BYTE) {
+        suffix += BASE62_ALPHABET[b % BASE62_ALPHABET.length];
+      }
+    }
+  }
+  return `${prefix}_${suffix}`;
 }
 
 function accessTokenSigningKey(): Uint8Array {

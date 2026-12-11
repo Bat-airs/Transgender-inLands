@@ -670,24 +670,62 @@ func (h *Handler) SubmitGate(c *gin.Context) {
 	passed := score >= passScore
 
 	now := time.Now().Unix()
-	_, _ = h.Store.DB.ExecContext(ctx,
-		`UPDATE quiz_attempts SET score = ?, max_score = ?, passed = ?, submitted_at = ? WHERE attempt_id = ?`,
-		score, maxScore, passed, now, body.AttemptID,
-	)
-	if passed {
-		_, _ = h.Store.DB.ExecContext(ctx, `UPDATE users SET gate_passed = 1, updated_at = ? WHERE user_id = ?`, now, userID)
+	if passed && h.RBAC != nil {
+		tx, err := h.Store.DB.BeginTx(ctx, nil)
+		if err != nil {
+			httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+			return
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE quiz_attempts SET score = ?, max_score = ?, passed = ?, submitted_at = ? WHERE attempt_id = ?`,
+			score, maxScore, passed, now, body.AttemptID,
+		); err != nil {
+			_ = tx.Rollback()
+			httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+			return
+		}
+		if err := h.RBAC.PromoteGatePassedTx(ctx, tx, userID, userID, "quiz_gate_passed"); err != nil {
+			_ = tx.Rollback()
+			httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+			return
+		}
+		if err := tx.Commit(); err != nil {
+			httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+			return
+		}
+		h.RBAC.InvalidateUser(ctx, userID)
 		h.Store.Audit(ctx, userID, "gate_pass", body.AttemptID)
+	} else {
+		_, _ = h.Store.DB.ExecContext(ctx,
+			`UPDATE quiz_attempts SET score = ?, max_score = ?, passed = ?, submitted_at = ? WHERE attempt_id = ?`,
+			score, maxScore, passed, now, body.AttemptID,
+		)
+		if passed {
+			_, _ = h.Store.DB.ExecContext(ctx, `UPDATE users SET gate_passed = 1, updated_at = ? WHERE user_id = ?`, now, userID)
+			h.Store.Audit(ctx, userID, "gate_pass", body.AttemptID)
+		}
+	}
+
+	var roles []string
+	var permissions []string
+	if h.RBAC != nil {
+		if snap, err := h.RBAC.ResolveUser(ctx, userID); err == nil && snap != nil {
+			roles = snap.Roles
+			permissions = snap.Permissions
+		}
 	}
 
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{
-		"attempt_id": body.AttemptID,
-		"passed":     passed,
-		"score":      score,
-		"max_score":  maxScore,
-		"pass_score": passScore,
-		"correct":    correctCount,
-		"total":      len(qids),
-		"items":      items,
+		"attempt_id":  body.AttemptID,
+		"passed":      passed,
+		"score":       score,
+		"max_score":   maxScore,
+		"pass_score":  passScore,
+		"correct":     correctCount,
+		"total":       len(qids),
+		"items":       items,
+		"roles":       roles,
+		"permissions": permissions,
 	})
 }

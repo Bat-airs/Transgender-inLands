@@ -29,12 +29,14 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 import { isProjectIdentifier } from "~/lib/contracts/identifiers";
+import { hasPermission, RBAC_PERMS } from "~/lib/contracts/rbac";
 import { getServerSession } from "~/lib/server/auth.server";
 import { backendServerGet } from "~/lib/server/inlands-gateway.server";
 import { backendRequest } from "~/lib/client/api";
 import { useAppSession } from "~/lib/client/session-context";
 import { subscribeBackendSSE } from "~/lib/client/sse";
 import { formatChatTimestamp, formatRelativeTime } from "~/lib/posts-shared";
+import { GateRequiredView } from "~/components/GateRequiredView";
 
 interface PeerSummary {
   user_id: string;
@@ -81,6 +83,15 @@ interface SSEMessagePayload {
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getServerSession(request);
   if (!session) return redirect("/login?callbackUrl=/chat");
+  if (!hasPermission(session, RBAC_PERMS.CHAT_USE)) {
+    return {
+      gateLocked: true,
+      conversations: [] as ConversationItem[],
+      initialConvId: "",
+      initialMessages: [] as ChatMessageItem[],
+      serverNow: Math.floor(Date.now() / 1000),
+    };
+  }
 
   const url = new URL(request.url);
   const requestedConv = url.searchParams.get("conv")?.trim() ?? "";
@@ -110,6 +121,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   return {
+    gateLocked: false,
     conversations,
     initialConvId: activeConvId,
     initialMessages,
@@ -125,8 +137,13 @@ function conversationDisplayName(c: ConversationItem): string {
 }
 
 export default function ChatPage() {
-  const { conversations: loaderConvs, initialConvId, initialMessages, serverNow } =
-    useLoaderData<typeof loader>();
+  const {
+    gateLocked,
+    conversations: loaderConvs,
+    initialConvId,
+    initialMessages,
+    serverNow,
+  } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const session = useAppSession();
   const { enqueueSnackbar } = useSnackbar();
@@ -189,8 +206,12 @@ export default function ChatPage() {
     }
   }, []);
 
+  const isGateBlocked =
+    gateLocked || Boolean(session && !hasPermission(session, RBAC_PERMS.CHAT_USE));
+
   // 静默维护后台 SSE 实时消息订阅（带自动重连与令牌续签，不向用户暴露底层传输状态）
   useEffect(() => {
+    if (isGateBlocked) return;
     const unsubscribe = subscribeBackendSSE("chat/events", {
       onEvent: (eventName, rawData) => {
         if (eventName === "conversation.created") {
@@ -237,7 +258,7 @@ export default function ChatPage() {
       },
     });
     return unsubscribe;
-  }, [refreshConversations]);
+  }, [isGateBlocked, refreshConversations]);
 
   const selectConversation = (convId: string) => {
     setActiveConvId(convId);
@@ -296,6 +317,14 @@ export default function ChatPage() {
       setSending(false);
     }
   };
+
+  if (isGateBlocked) {
+    return (
+      <Box sx={{ flex: 1, p: { xs: 2, sm: 3 }, overflowY: "auto" }}>
+        <GateRequiredView featureName="消息聊天" />
+      </Box>
+    );
+  }
 
   if (conversations.length === 0) {
     return (

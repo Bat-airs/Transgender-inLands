@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
+	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
 
@@ -18,11 +19,13 @@ const (
 	CtxUserID    = "auth_user_id"
 	CtxSessionID = "auth_session_id"
 	CtxSvcClaims = "auth_svc_claims"
+	CtxAuthz     = "auth_rbac_snapshot"
 )
 
 type Middleware struct {
 	Verifier *TokenVerifier
 	Store    *store.Store
+	RBAC     *rbac.Service
 }
 
 func (m *Middleware) RequireServiceScope(scope string) gin.HandlerFunc {
@@ -49,79 +52,93 @@ func (m *Middleware) RequireServiceScope(scope string) gin.HandlerFunc {
 	}
 }
 
+func (m *Middleware) verifyActiveUserSession(c *gin.Context, scope string) (userID, sessionID string, ok bool) {
+	vt, reason := m.Verifier.Verify(c.GetHeader("Authorization"), scope, id.User)
+	if reason != "" {
+		httpx.SendAuthorizationFailure(c, reason)
+		return "", "", false
+	}
+	if m.Store.IsSessionRevokedCached(c.Request.Context(), vt.SessionID) {
+		httpx.SendAuthorizationFailure(c, "token_revoked")
+		return "", "", false
+	}
+	var revokedAt sql.NullInt64
+	var expiresAt int64
+	var status string
+	err := m.Store.DB.QueryRowContext(c.Request.Context(),
+		`SELECT s.revoked_at, s.expires_at, u.status
+		 FROM auth_sessions s
+		 JOIN users u ON u.user_id = s.user_id
+		 WHERE s.session_id = ? AND s.user_id = ?`,
+		vt.SessionID, vt.Subject,
+	).Scan(&revokedAt, &expiresAt, &status)
+	if err != nil || revokedAt.Valid || expiresAt <= time.Now().Unix() {
+		httpx.SendAuthorizationFailure(c, "token_revoked")
+		return "", "", false
+	}
+	if status == "banned" {
+		httpx.SendDetailError(c, http.StatusForbidden, "account_banned")
+		return "", "", false
+	}
+	if status == "deleted" {
+		httpx.SendDetailError(c, http.StatusForbidden, "account_deleted")
+		return "", "", false
+	}
+	return vt.Subject, vt.SessionID, true
+}
+
 func (m *Middleware) RequireUserScope(scope string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		vt, reason := m.Verifier.Verify(c.GetHeader("Authorization"), scope, id.User)
-		if reason != "" {
-			httpx.SendAuthorizationFailure(c, reason)
+		uid, sid, ok := m.verifyActiveUserSession(c, scope)
+		if !ok {
 			return
 		}
-		if m.Store.IsSessionRevokedCached(c.Request.Context(), vt.SessionID) {
-			httpx.SendAuthorizationFailure(c, "token_revoked")
+		if m.RBAC != nil {
+			if snap, err := m.RBAC.ResolveUser(c.Request.Context(), uid); err == nil {
+				c.Set(CtxAuthz, snap)
+			}
+		}
+		c.Set(CtxUserID, uid)
+		c.Set(CtxSessionID, sid)
+		c.Next()
+	}
+}
+
+// RequirePermission 双层防线：同时校验 JWT Scope 与实时 RBAC 权限点。
+// 若缺失的权限属于门禁保护能力且用户尚未通过门禁，返回 403 gate_required + X-Required-Action: gate。
+func (m *Middleware) RequirePermission(scope, permCode string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		uid, sid, ok := m.verifyActiveUserSession(c, scope)
+		if !ok {
 			return
 		}
-		var revokedAt sql.NullInt64
-		var expiresAt int64
-		var status string
-		err := m.Store.DB.QueryRowContext(c.Request.Context(),
-			`SELECT s.revoked_at, s.expires_at, u.status
-			 FROM auth_sessions s
-			 JOIN users u ON u.user_id = s.user_id
-			 WHERE s.session_id = ? AND s.user_id = ?`,
-			vt.SessionID, vt.Subject,
-		).Scan(&revokedAt, &expiresAt, &status)
-		if err != nil || revokedAt.Valid || expiresAt <= time.Now().Unix() {
-			httpx.SendAuthorizationFailure(c, "token_revoked")
+		if m.RBAC == nil {
+			httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 			return
 		}
-		if status == "banned" {
-			httpx.SendDetailError(c, http.StatusForbidden, "account_banned")
+		snap, err := m.RBAC.ResolveUser(c.Request.Context(), uid)
+		if err != nil {
+			httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 			return
 		}
-		if status == "deleted" {
-			httpx.SendDetailError(c, http.StatusForbidden, "account_deleted")
+		if !snap.HasPermission(permCode) {
+			if rbac.IsGatePermission(permCode) && !snap.GatePassed {
+				c.Header("X-Required-Action", "gate")
+				httpx.SendDetailError(c, http.StatusForbidden, "gate_required")
+				return
+			}
+			httpx.SendDetailError(c, http.StatusForbidden, "forbidden")
 			return
 		}
-		c.Set(CtxUserID, vt.Subject)
-		c.Set(CtxSessionID, vt.SessionID)
+		c.Set(CtxUserID, uid)
+		c.Set(CtxSessionID, sid)
+		c.Set(CtxAuthz, snap)
 		c.Next()
 	}
 }
 
 func (m *Middleware) RequireAdminScope(scope string) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		vt, reason := m.Verifier.Verify(c.GetHeader("Authorization"), scope, id.User)
-		if reason != "" {
-			httpx.SendAuthorizationFailure(c, reason)
-			return
-		}
-		if m.Store.IsSessionRevokedCached(c.Request.Context(), vt.SessionID) {
-			httpx.SendAuthorizationFailure(c, "token_revoked")
-			return
-		}
-		var revokedAt sql.NullInt64
-		var expiresAt int64
-		var status string
-		var isAdmin bool
-		err := m.Store.DB.QueryRowContext(c.Request.Context(),
-			`SELECT s.revoked_at, s.expires_at, u.status, u.is_admin
-			 FROM auth_sessions s
-			 JOIN users u ON u.user_id = s.user_id
-			 WHERE s.session_id = ? AND s.user_id = ?`,
-			vt.SessionID, vt.Subject,
-		).Scan(&revokedAt, &expiresAt, &status, &isAdmin)
-		if err != nil || revokedAt.Valid || expiresAt <= time.Now().Unix() {
-			httpx.SendAuthorizationFailure(c, "token_revoked")
-			return
-		}
-		if status == "banned" || status == "deleted" || !isAdmin {
-			httpx.SendDetailError(c, http.StatusForbidden, "forbidden")
-			return
-		}
-		c.Set(CtxUserID, vt.Subject)
-		c.Set(CtxSessionID, vt.SessionID)
-		c.Next()
-	}
+	return m.RequirePermission(scope, rbac.PermAdminAccess)
 }
 
 func (m *Middleware) OptionalUser(scope string) gin.HandlerFunc {
@@ -135,6 +152,11 @@ func (m *Middleware) OptionalUser(scope string) gin.HandlerFunc {
 		if reason == "" && !m.Store.IsSessionRevokedCached(c.Request.Context(), vt.SessionID) {
 			c.Set(CtxUserID, vt.Subject)
 			c.Set(CtxSessionID, vt.SessionID)
+			if m.RBAC != nil {
+				if snap, err := m.RBAC.ResolveUser(c.Request.Context(), vt.Subject); err == nil {
+					c.Set(CtxAuthz, snap)
+				}
+			}
 		}
 		c.Next()
 	}
@@ -149,6 +171,12 @@ func UserID(c *gin.Context) string {
 func SessionID(c *gin.Context) string {
 	v, _ := c.Get(CtxSessionID)
 	s, _ := v.(string)
+	return s
+}
+
+func Authz(c *gin.Context) *rbac.Snapshot {
+	v, _ := c.Get(CtxAuthz)
+	s, _ := v.(*rbac.Snapshot)
 	return s
 }
 

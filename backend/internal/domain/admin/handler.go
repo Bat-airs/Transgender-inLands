@@ -12,11 +12,13 @@ import (
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
+	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
 
 type Handler struct {
 	Store *store.Store
+	RBAC  *rbac.Service
 }
 
 func nsPtr(ns sql.NullString) *string {
@@ -110,6 +112,19 @@ func (h *Handler) ListUsers(c *gin.Context) {
 		var coins int
 		var createdAt int64
 		if err := rows.Scan(&uid, &name, &dname, &email, &avatar, &city, &region, &st, &reviewed, &gatePassed, &isAdmin, &coins, &createdAt); err == nil {
+			var userRoles []string
+			if h.RBAC != nil {
+				userRoles, _ = h.RBAC.ListUserRoles(ctx, uid)
+			}
+			if len(userRoles) == 0 {
+				if isAdmin {
+					userRoles = []string{rbac.RoleAdmin, rbac.RoleMember}
+				} else if gatePassed {
+					userRoles = []string{rbac.RoleMember}
+				} else {
+					userRoles = []string{rbac.RolePendingGate}
+				}
+			}
 			items = append(items, gin.H{
 				"user_id":      uid,
 				"name":         nsPtr(name),
@@ -122,6 +137,7 @@ func (h *Handler) ListUsers(c *gin.Context) {
 				"reviewed":     reviewed,
 				"gate_passed":  gatePassed,
 				"is_admin":     isAdmin,
+				"roles":        userRoles,
 				"coin_balance": coins,
 				"created_at":   createdAt,
 			})
@@ -188,6 +204,41 @@ func (h *Handler) PatchUser(c *gin.Context) {
 	if n, _ := res.RowsAffected(); n == 0 {
 		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
 		return
+	}
+	// 当管理员直接开关 gate_passed 时同步 RBAC 门禁角色并刷新权限缓存
+	if req.GatePassed != nil && h.RBAC != nil {
+		nowTs := time.Now().Unix()
+		if *req.GatePassed {
+			_, _ = h.Store.DB.ExecContext(ctx,
+				`INSERT IGNORE INTO rbac_user_roles (user_id, role_code, granted_by, reason, created_at) VALUES (?, ?, ?, 'admin_gate_grant', ?)`,
+				targetID, rbac.RoleMember, actorID, nowTs,
+			)
+			_, _ = h.Store.DB.ExecContext(ctx,
+				`DELETE FROM rbac_user_roles WHERE user_id = ? AND role_code = ?`,
+				targetID, rbac.RolePendingGate,
+			)
+		} else {
+			// 仅非后台角色可回退为待准入状态
+			curRoles, _ := h.RBAC.ListUserRoles(ctx, targetID)
+			hasAdmin := false
+			for _, r := range curRoles {
+				if rbac.IsAdminRole(r) {
+					hasAdmin = true
+					break
+				}
+			}
+			if !hasAdmin {
+				_, _ = h.Store.DB.ExecContext(ctx,
+					`DELETE FROM rbac_user_roles WHERE user_id = ? AND role_code = ?`,
+					targetID, rbac.RoleMember,
+				)
+				_, _ = h.Store.DB.ExecContext(ctx,
+					`INSERT IGNORE INTO rbac_user_roles (user_id, role_code, granted_by, reason, created_at) VALUES (?, ?, ?, 'admin_gate_revoke', ?)`,
+					targetID, rbac.RolePendingGate, actorID, nowTs,
+				)
+			}
+		}
+		h.RBAC.InvalidateUser(ctx, targetID)
 	}
 	h.Store.Audit(ctx, actorID, "admin_user_patch", targetID)
 	httpx.NoStore(c)
@@ -581,4 +632,73 @@ func (h *Handler) PatchQuiz(c *gin.Context) {
 	h.Store.Audit(c.Request.Context(), actorID, "admin_quiz_patch", qstID)
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{"updated": true, "qst_id": qstID})
+}
+
+// GET /backend-api/admin/rbac/roles (admin:access)
+func (h *Handler) ListRBACRoles(c *gin.Context) {
+	if h.RBAC == nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	roles, perms, err := h.RBAC.ListRoleCatalog(c.Request.Context())
+	if err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	httpx.NoStore(c)
+	c.JSON(http.StatusOK, gin.H{
+		"roles":       roles,
+		"permissions": perms,
+		"actor":       auth.Authz(c),
+	})
+}
+
+// PUT /backend-api/admin/users/:user_id/roles (admin:rbac:manage)
+func (h *Handler) SetUserRoles(c *gin.Context) {
+	if h.RBAC == nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	targetID := c.Param("user_id")
+	if !id.IsValid(targetID, id.User) {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+	var req struct {
+		Roles  []string `json:"roles"`
+		Reason string   `json:"reason"`
+	}
+	if !httpx.BindJSONStrict(c, &req, true) {
+		return
+	}
+
+	var exists int
+	if err := h.Store.DB.QueryRowContext(c.Request.Context(), `SELECT 1 FROM users WHERE user_id = ? AND status <> 'deleted'`, targetID).Scan(&exists); err != nil {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+
+	reason := strings.TrimSpace(req.Reason)
+	if len([]rune(reason)) > 160 {
+		reason = string([]rune(reason)[:160])
+	}
+	if reason == "" {
+		reason = "admin_rbac_update"
+	}
+
+	snap, err := h.RBAC.SetUserRoles(c.Request.Context(), auth.Authz(c), targetID, req.Roles, reason)
+	if err != nil {
+		httpx.SendDetailError(c, http.StatusForbidden, err.Error())
+		return
+	}
+
+	httpx.NoStore(c)
+	c.JSON(http.StatusOK, gin.H{
+		"updated":     true,
+		"user_id":     snap.UserID,
+		"roles":       snap.Roles,
+		"permissions": snap.Permissions,
+		"is_admin":    snap.IsAdmin,
+		"gate_passed": snap.GatePassed,
+	})
 }

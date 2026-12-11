@@ -53,6 +53,6 @@ export default defineConfig({
     },
   },
   ssr: {
-    noExternal: ["@mui/material", "@mui/icons-material", "@mui/x-date-pickers", "notistack"],
+    noExternal: [/^@emotion\//, /^@mui\//, "notistack"],
   },
 });

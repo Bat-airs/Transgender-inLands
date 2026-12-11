@@ -18,6 +18,7 @@ export default [
   route("u/:userId", "routes/u.$userId.tsx"),
   route("feed", "routes/feed.tsx"),
   route("feed/:postId", "routes/feed.$postId.tsx"),
+  route("bookmarks", "routes/bookmarks.tsx"),
   route("meet", "routes/meet.tsx"),
   route("chat", "routes/chat.tsx"),
   route("gate", "routes/gate.tsx"),

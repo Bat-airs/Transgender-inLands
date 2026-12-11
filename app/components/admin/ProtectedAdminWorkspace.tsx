@@ -39,6 +39,7 @@ import FlagOutlinedIcon from "@mui/icons-material/FlagOutlined";
 import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import QuizOutlinedIcon from "@mui/icons-material/QuizOutlined";
+import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
@@ -55,17 +56,19 @@ import {
   clearClientAccessToken,
 } from "~/lib/client/api";
 import { useAppSession } from "~/lib/client/session-context";
+import { hasPermission, RBAC_PERMS, roleDisplayName } from "~/lib/contracts/rbac";
 import { useWorkspaceTheme } from "~/lib/theme/theme-context";
 
 const ADMIN_DRAWER_WIDTH = 248;
 
-type AdminSection = "overview" | "users" | "reports" | "tickets" | "config" | "quiz";
+type AdminSection = "overview" | "users" | "reports" | "tickets" | "rbac" | "config" | "quiz";
 
 const VALID_SECTIONS = new Set<AdminSection>([
   "overview",
   "users",
   "reports",
   "tickets",
+  "rbac",
   "config",
   "quiz",
 ]);
@@ -100,8 +103,24 @@ interface AdminUserRow {
   reviewed: boolean;
   gate_passed: boolean;
   is_admin: boolean;
+  roles?: string[];
   coin_balance: number;
   created_at: number;
+}
+
+interface RBACRoleCatalogItem {
+  role_code: string;
+  name: string;
+  level: number;
+  description: string;
+  permissions: string[];
+}
+
+interface RBACPermissionCatalogItem {
+  perm_code: string;
+  category: string;
+  name: string;
+  description: string;
 }
 
 interface AdminReportRow {
@@ -190,6 +209,12 @@ const ADMIN_NAV_GROUPS: Array<{ label: string; items: AdminNavItem[] }> = [
     label: "系统设置",
     items: [
       {
+        key: "rbac",
+        label: "角色与权限",
+        description: "查看全站 RBAC 角色层级与权限矩阵（含门禁晋升与后台分级权限）。",
+        icon: <AdminPanelSettingsOutlinedIcon fontSize="small" />,
+      },
+      {
         key: "config",
         label: "站点配置",
         description: "编辑站点运行配置项（site_config）并实时生效。",
@@ -255,6 +280,16 @@ export default function ProtectedAdminWorkspace({
   const [quizRows, setQuizRows] = useState<AdminQuizRow[]>([]);
   const [quizSearch, setQuizSearch] = useState("");
 
+  const [rbacRoles, setRbacRoles] = useState<RBACRoleCatalogItem[]>([]);
+  const [rbacPerms, setRbacPerms] = useState<RBACPermissionCatalogItem[]>([]);
+  const [roleEditTarget, setRoleEditTarget] = useState<AdminUserRow | null>(null);
+  const [roleEditDraft, setRoleEditDraft] = useState<string[]>([]);
+  const [roleEditReason, setRoleEditReason] = useState("");
+  const [savingRoles, setSavingRoles] = useState(false);
+
+  const canManageRBAC = hasPermission(session, RBAC_PERMS.ADMIN_RBAC_MANAGE);
+  const canManageRoot = hasPermission(session, RBAC_PERMS.ADMIN_RBAC_ROOT);
+
   const currentNavMeta =
     ALL_ADMIN_ITEMS.find((item) => item.key === activeSection) ?? ALL_ADMIN_ITEMS[0];
 
@@ -318,6 +353,13 @@ export default function ProtectedAdminWorkspace({
           setTickets(
             ticketFilter === "all" ? all : all.filter((item) => item.status === ticketFilter),
           );
+        } else if (section === "rbac") {
+          const data = await backendRequest<{
+            roles: RBACRoleCatalogItem[];
+            permissions: RBACPermissionCatalogItem[];
+          }>("admin/rbac/roles");
+          setRbacRoles(data.roles ?? []);
+          setRbacPerms(data.permissions ?? []);
         } else if (section === "config") {
           const data = await backendRequest<{ config: Record<string, string> }>("admin/config");
           setConfigMap(data.config ?? {});
@@ -374,6 +416,53 @@ export default function ProtectedAdminWorkspace({
       await Promise.all([loadSection("users"), refreshOverviewStats()]);
     } catch (err) {
       reportError(err, "更新成员状态失败");
+    }
+  };
+
+  const openRoleEditor = async (user: AdminUserRow) => {
+    setRoleEditTarget(user);
+    setRoleEditDraft(
+      user.roles?.length ? [...user.roles] : [user.gate_passed ? "member" : "pending_gate"],
+    );
+    setRoleEditReason("");
+    if (rbacRoles.length === 0) {
+      try {
+        const data = await backendRequest<{
+          roles: RBACRoleCatalogItem[];
+          permissions: RBACPermissionCatalogItem[];
+        }>("admin/rbac/roles");
+        setRbacRoles(data.roles ?? []);
+        setRbacPerms(data.permissions ?? []);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const toggleRoleInDraft = (code: string) => {
+    setRoleEditDraft((prev) =>
+      prev.includes(code) ? prev.filter((r) => r !== code) : [...prev, code],
+    );
+  };
+
+  const handleSaveUserRoles = async () => {
+    if (!roleEditTarget) return;
+    setSavingRoles(true);
+    try {
+      await backendRequest(`admin/users/${encodeURIComponent(roleEditTarget.user_id)}/roles`, {
+        method: "PUT",
+        body: {
+          roles: roleEditDraft,
+          reason: roleEditReason.trim() || "admin_rbac_panel",
+        },
+      });
+      enqueueSnackbar("已更新成员角色与权限", { variant: "success" });
+      setRoleEditTarget(null);
+      await Promise.all([loadSection("users"), refreshOverviewStats()]);
+    } catch (err) {
+      reportError(err, "更新角色权限失败");
+    } finally {
+      setSavingRoles(false);
     }
   };
 
@@ -869,7 +958,23 @@ export default function ProtectedAdminWorkspace({
                                     >
                                       {u.display_name || u.name || "未命名"}
                                     </Typography>
-                                    {u.is_admin && <Chip size="small" color="primary" label="Admin" />}
+                                    {(u.roles?.length ? u.roles : [u.gate_passed ? "member" : "pending_gate"]).map((r) => (
+                                      <Chip
+                                        key={r}
+                                        size="small"
+                                        color={
+                                          r === "rootadmin" || r === "superadmin"
+                                            ? "secondary"
+                                            : r === "admin" || r === "reviewer"
+                                              ? "primary"
+                                              : r === "member"
+                                                ? "success"
+                                                : "warning"
+                                        }
+                                        variant={r === "member" || r === "pending_gate" ? "outlined" : "filled"}
+                                        label={roleDisplayName(r)}
+                                      />
+                                    ))}
                                   </Stack>
                                   <Typography
                                     variant="caption"
@@ -941,6 +1046,15 @@ export default function ProtectedAdminWorkspace({
                                     }
                                   >
                                     放行答题
+                                  </Button>
+                                )}
+                                {canManageRBAC && u.user_id !== session?.user.user_id && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    onClick={() => void openRoleEditor(u)}
+                                  >
+                                    角色
                                   </Button>
                                 )}
                                 {u.status !== "banned" ? (
@@ -1210,6 +1324,62 @@ export default function ProtectedAdminWorkspace({
             </Card>
           )}
 
+          {activeSection === "rbac" && (
+            <Stack spacing={2.5}>
+              <Alert severity="info">
+                全站门禁由 RBAC 角色驱动：新成员默认为「待准入成员（pending_gate）」，通过准入答题后自动晋升为「群岛成员（member）」解锁全部社区互动能力；后台角色按层级 0–3 逐级管控并禁止修改自身角色以防自锁。
+              </Alert>
+
+              {loading && rbacRoles.length === 0 ? (
+                <Skeleton variant="rounded" height={220} />
+              ) : (
+                <Stack spacing={2}>
+                  {rbacRoles.map((role) => (
+                    <Card key={role.role_code} variant="outlined">
+                      <CardContent>
+                        <Stack spacing={1.25}>
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            sx={{ alignItems: "center", flexWrap: "wrap" }}
+                          >
+                            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                              {role.name}
+                            </Typography>
+                            <Chip
+                              size="small"
+                              variant="outlined"
+                              label={`${role.role_code} · level ${role.level}`}
+                              sx={{ fontFamily: "monospace", fontSize: "0.74rem" }}
+                            />
+                          </Stack>
+                          <Typography variant="body2" color="text.secondary">
+                            {role.description}
+                          </Typography>
+                          <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: "wrap" }}>
+                            {role.permissions.map((permCode) => {
+                              const meta = rbacPerms.find((p) => p.perm_code === permCode);
+                              return (
+                                <Tooltip key={permCode} title={meta?.description ?? permCode}>
+                                  <Chip
+                                    size="small"
+                                    variant="outlined"
+                                    label={meta ? `${meta.name} (${permCode})` : permCode}
+                                    sx={{ fontSize: "0.72rem" }}
+                                  />
+                                </Tooltip>
+                              );
+                            })}
+                          </Stack>
+                        </Stack>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </Stack>
+              )}
+            </Stack>
+          )}
+
           {activeSection === "quiz" && (
             <Stack spacing={2}>
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
@@ -1289,6 +1459,70 @@ export default function ProtectedAdminWorkspace({
           )}
         </Stack>
       </Box>
+
+      <AdaptiveDialog
+        open={Boolean(roleEditTarget)}
+        onClose={() => setRoleEditTarget(null)}
+        title={`分配角色：${roleEditTarget?.display_name || roleEditTarget?.name || roleEditTarget?.user_id || ""}`}
+        maxWidth="sm"
+        actions={
+          <>
+            <Button onClick={() => setRoleEditTarget(null)} disabled={savingRoles}>
+              取消
+            </Button>
+            <Button
+              variant="contained"
+              disabled={savingRoles}
+              onClick={() => void handleSaveUserRoles()}
+            >
+              {savingRoles ? "保存中..." : "保存角色"}
+            </Button>
+          </>
+        }
+      >
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          <Typography variant="body2" color="text.secondary">
+            点击下方角色标签勾选或取消；取消全部正式角色时将自动回退为「待准入成员（pending_gate）」。
+          </Typography>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+            {(rbacRoles.length
+              ? rbacRoles
+              : [
+                  { role_code: "rootadmin", name: "超级管理员", level: 0, description: "", permissions: [] },
+                  { role_code: "superadmin", name: "高级管理员", level: 1, description: "", permissions: [] },
+                  { role_code: "admin", name: "管理员", level: 2, description: "", permissions: [] },
+                  { role_code: "reviewer", name: "审核员", level: 3, description: "", permissions: [] },
+                  { role_code: "member", name: "群岛成员", level: 10, description: "", permissions: [] },
+                  { role_code: "pending_gate", name: "待准入成员", level: 20, description: "", permissions: [] },
+                ]
+            ).map((role) => {
+              const selected = roleEditDraft.includes(role.role_code);
+              const disabled =
+                (role.role_code === "rootadmin" || role.role_code === "superadmin") &&
+                !canManageRoot;
+              return (
+                <Chip
+                  key={role.role_code}
+                  clickable={!disabled}
+                  disabled={disabled}
+                  color={selected ? "primary" : "default"}
+                  variant={selected ? "filled" : "outlined"}
+                  label={`${role.name} (${role.role_code})`}
+                  onClick={() => !disabled && toggleRoleInDraft(role.role_code)}
+                />
+              );
+            })}
+          </Stack>
+          <TextField
+            size="small"
+            label="变更原因（写入审计日志）"
+            placeholder="例如：人工核验放行 / 授予审核员权限"
+            value={roleEditReason}
+            onChange={(e) => setRoleEditReason(e.target.value)}
+            fullWidth
+          />
+        </Stack>
+      </AdaptiveDialog>
 
       <AdaptiveDialog
         open={Boolean(replyTarget)}

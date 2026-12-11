@@ -19,6 +19,7 @@ import Typography from "@mui/material/Typography";
 import ChatBubbleOutlineRoundedIcon from "@mui/icons-material/ChatBubbleOutlineRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { isProjectIdentifier } from "~/lib/contracts/identifiers";
+import { hasPermission, RBAC_PERMS } from "~/lib/contracts/rbac";
 import { getServerSession } from "~/lib/server/auth.server";
 import { backendServerGet } from "~/lib/server/inlands-gateway.server";
 import { backendRequest } from "~/lib/client/api";
@@ -125,20 +126,31 @@ export default function UserProfilePage() {
                   编辑我的资料
                 </Button>
               ) : session ? (
-                <Button
-                  variant="contained"
-                  disabled={startingChat}
-                  startIcon={
-                    startingChat ? (
-                      <CircularProgress size={16} color="inherit" />
-                    ) : (
-                      <ChatBubbleOutlineRoundedIcon fontSize="small" />
-                    )
-                  }
-                  onClick={handleStartChat}
-                >
-                  {startingChat ? "正在进入..." : "发起聊天"}
-                </Button>
+                hasPermission(session, RBAC_PERMS.CHAT_USE) ? (
+                  <Button
+                    variant="contained"
+                    disabled={startingChat}
+                    startIcon={
+                      startingChat ? (
+                        <CircularProgress size={16} color="inherit" />
+                      ) : (
+                        <ChatBubbleOutlineRoundedIcon fontSize="small" />
+                      )
+                    }
+                    onClick={handleStartChat}
+                  >
+                    {startingChat ? "正在进入..." : "发起聊天"}
+                  </Button>
+                ) : (
+                  <Button
+                    component={Link}
+                    to={`/gate?from=${encodeURIComponent(`/u/${profile.user_id}`)}`}
+                    variant="outlined"
+                    startIcon={<ChatBubbleOutlineRoundedIcon fontSize="small" />}
+                  >
+                    通过准入答题后聊
+                  </Button>
+                )
               ) : (
                 <Button
                   component={Link}

@@ -1,6 +1,7 @@
 package posts
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -306,7 +307,97 @@ func (h *Handler) ListPosts(c *gin.Context) {
 			})
 		}
 	}
+	items = h.enrichPostEngagement(c.Request.Context(), viewerID, items)
 	c.JSON(http.StatusOK, gin.H{"items": items, "boards": profiles.Boards})
+}
+
+func (h *Handler) enrichPostEngagement(ctx context.Context, viewerID string, items []gin.H) []gin.H {
+	if len(items) == 0 {
+		return items
+	}
+	ids := make([]string, 0, len(items))
+	placeholders := make([]string, 0, len(items))
+	args := make([]any, 0, len(items))
+	for _, it := range items {
+		if pid, ok := it["post_id"].(string); ok && pid != "" {
+			ids = append(ids, pid)
+			placeholders = append(placeholders, "?")
+			args = append(args, pid)
+		}
+	}
+	if len(ids) == 0 {
+		return items
+	}
+	inClause := strings.Join(placeholders, ",")
+
+	likeCounts := make(map[string]int, len(ids))
+	if rows, err := h.Store.DB.QueryContext(ctx,
+		`SELECT post_id, COUNT(*) FROM post_likes WHERE post_id IN (`+inClause+`) GROUP BY post_id`,
+		args...,
+	); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var pid string
+			var cnt int
+			if rows.Scan(&pid, &cnt) == nil {
+				likeCounts[pid] = cnt
+			}
+		}
+	}
+
+	bookmarkCounts := make(map[string]int, len(ids))
+	if rows, err := h.Store.DB.QueryContext(ctx,
+		`SELECT post_id, COUNT(*) FROM post_bookmarks WHERE post_id IN (`+inClause+`) GROUP BY post_id`,
+		args...,
+	); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var pid string
+			var cnt int
+			if rows.Scan(&pid, &cnt) == nil {
+				bookmarkCounts[pid] = cnt
+			}
+		}
+	}
+
+	likedByViewer := make(map[string]bool)
+	bookmarkedByViewer := make(map[string]bool)
+	if viewerID != "" {
+		vArgs := append([]any{viewerID}, args...)
+		if rows, err := h.Store.DB.QueryContext(ctx,
+			`SELECT post_id FROM post_likes WHERE user_id = ? AND post_id IN (`+inClause+`)`,
+			vArgs...,
+		); err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var pid string
+				if rows.Scan(&pid) == nil {
+					likedByViewer[pid] = true
+				}
+			}
+		}
+		if rows, err := h.Store.DB.QueryContext(ctx,
+			`SELECT post_id FROM post_bookmarks WHERE user_id = ? AND post_id IN (`+inClause+`)`,
+			vArgs...,
+		); err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var pid string
+				if rows.Scan(&pid) == nil {
+					bookmarkedByViewer[pid] = true
+				}
+			}
+		}
+	}
+
+	for _, it := range items {
+		pid, _ := it["post_id"].(string)
+		it["like_count"] = likeCounts[pid]
+		it["liked"] = likedByViewer[pid]
+		it["bookmark_count"] = bookmarkCounts[pid]
+		it["bookmarked"] = bookmarkedByViewer[pid]
+	}
+	return items
 }
 
 // GET /backend-api/posts/drafts (user scope: posts:read)
@@ -377,7 +468,7 @@ func (h *Handler) GetPost(c *gin.Context) {
 	if author == nil {
 		author = nsPtr(uname)
 	}
-	c.JSON(http.StatusOK, gin.H{
+	item := gin.H{
 		"post_id":       postID,
 		"user_id":       uid,
 		"author_name":   author,
@@ -393,7 +484,9 @@ func (h *Handler) GetPost(c *gin.Context) {
 		"created_at":    createdAt,
 		"updated_at":    updatedAt,
 		"boards":        profiles.Boards,
-	})
+	}
+	h.enrichPostEngagement(c.Request.Context(), viewerID, []gin.H{item})
+	c.JSON(http.StatusOK, item)
 }
 
 type UpsertPostReq struct {
@@ -690,6 +783,171 @@ func (h *Handler) UndoNotInterested(c *gin.Context) {
 	)
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{"not_interested": false, "post_id": postID})
+}
+
+// ---------------- 帖子点赞与书签收藏 ----------------
+
+func (h *Handler) ensureActivePost(ctx context.Context, postID string) bool {
+	var exists int
+	err := h.Store.DB.QueryRowContext(ctx,
+		`SELECT 1 FROM posts WHERE post_id = ? AND status = 'active'`,
+		postID,
+	).Scan(&exists)
+	return err == nil && exists == 1
+}
+
+// POST /backend-api/posts/:post_id/like (user permission: posts:write)
+func (h *Handler) LikePost(c *gin.Context) {
+	userID := auth.UserID(c)
+	postID := c.Param("post_id")
+	if !id.IsValid(postID, id.Post) {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+	ctx := c.Request.Context()
+	if !h.ensureActivePost(ctx, postID) {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+	_, err := h.Store.DB.ExecContext(ctx,
+		`INSERT IGNORE INTO post_likes (user_id, post_id, created_at) VALUES (?, ?, ?)`,
+		userID, postID, time.Now().Unix(),
+	)
+	if err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	var count int
+	_ = h.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_likes WHERE post_id = ?`, postID).Scan(&count)
+	httpx.NoStore(c)
+	c.JSON(http.StatusOK, gin.H{"liked": true, "post_id": postID, "like_count": count})
+}
+
+// DELETE /backend-api/posts/:post_id/like (user permission: posts:write)
+func (h *Handler) UnlikePost(c *gin.Context) {
+	userID := auth.UserID(c)
+	postID := c.Param("post_id")
+	if !id.IsValid(postID, id.Post) {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+	ctx := c.Request.Context()
+	_, err := h.Store.DB.ExecContext(ctx,
+		`DELETE FROM post_likes WHERE user_id = ? AND post_id = ?`,
+		userID, postID,
+	)
+	if err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	var count int
+	_ = h.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_likes WHERE post_id = ?`, postID).Scan(&count)
+	httpx.NoStore(c)
+	c.JSON(http.StatusOK, gin.H{"liked": false, "post_id": postID, "like_count": count})
+}
+
+// POST /backend-api/posts/:post_id/bookmark (user permission: profile:read:self)
+func (h *Handler) BookmarkPost(c *gin.Context) {
+	userID := auth.UserID(c)
+	postID := c.Param("post_id")
+	if !id.IsValid(postID, id.Post) {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+	ctx := c.Request.Context()
+	if !h.ensureActivePost(ctx, postID) {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+	_, err := h.Store.DB.ExecContext(ctx,
+		`INSERT IGNORE INTO post_bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)`,
+		userID, postID, time.Now().Unix(),
+	)
+	if err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	var count int
+	_ = h.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_bookmarks WHERE post_id = ?`, postID).Scan(&count)
+	httpx.NoStore(c)
+	c.JSON(http.StatusOK, gin.H{"bookmarked": true, "post_id": postID, "bookmark_count": count})
+}
+
+// DELETE /backend-api/posts/:post_id/bookmark (user permission: profile:read:self)
+func (h *Handler) UnbookmarkPost(c *gin.Context) {
+	userID := auth.UserID(c)
+	postID := c.Param("post_id")
+	if !id.IsValid(postID, id.Post) {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+	ctx := c.Request.Context()
+	_, err := h.Store.DB.ExecContext(ctx,
+		`DELETE FROM post_bookmarks WHERE user_id = ? AND post_id = ?`,
+		userID, postID,
+	)
+	if err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	var count int
+	_ = h.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_bookmarks WHERE post_id = ?`, postID).Scan(&count)
+	httpx.NoStore(c)
+	c.JSON(http.StatusOK, gin.H{"bookmarked": false, "post_id": postID, "bookmark_count": count})
+}
+
+// GET /backend-api/bookmarks (user permission: profile:read:self)
+func (h *Handler) ListBookmarks(c *gin.Context) {
+	userID := auth.UserID(c)
+	ctx := c.Request.Context()
+	rows, err := h.Store.DB.QueryContext(ctx,
+		`SELECT p.post_id, p.user_id, p.board, p.title, p.body, p.tags_json, p.images_json, p.comment_count, p.created_at,
+		        b.created_at AS bookmarked_at, u.display_name, u.name, u.avatar
+		 FROM post_bookmarks b
+		 JOIN posts p ON p.post_id = b.post_id
+		 JOIN users u ON u.user_id = p.user_id
+		 WHERE b.user_id = ? AND p.status = 'active'
+		 ORDER BY b.created_at DESC
+		 LIMIT 100`,
+		userID,
+	)
+	if err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	defer rows.Close()
+
+	items := make([]gin.H, 0)
+	for rows.Next() {
+		var pid, uid, board, title, body, tagsJSON, imgsJSON string
+		var commentCount int
+		var createdAt, bookmarkedAt int64
+		var dname, uname, avatar sql.NullString
+		if err := rows.Scan(&pid, &uid, &board, &title, &body, &tagsJSON, &imgsJSON, &commentCount, &createdAt, &bookmarkedAt, &dname, &uname, &avatar); err == nil {
+			author := nsPtr(dname)
+			if author == nil {
+				author = nsPtr(uname)
+			}
+			items = append(items, gin.H{
+				"post_id":       pid,
+				"user_id":       uid,
+				"author_name":   author,
+				"author_handle": nsPtr(uname),
+				"avatar":        nsPtr(avatar),
+				"board":         board,
+				"title":         title,
+				"body":          body,
+				"tags":          parseTagsJSON(tagsJSON),
+				"images":        parseImagesJSON(imgsJSON),
+				"comment_count": commentCount,
+				"created_at":    createdAt,
+				"bookmarked_at": bookmarkedAt,
+			})
+		}
+	}
+	items = h.enrichPostEngagement(ctx, userID, items)
+	httpx.NoStore(c)
+	c.JSON(http.StatusOK, gin.H{"items": items, "boards": profiles.Boards})
 }
 
 // POST /backend-api/reports (user scope: social:write)

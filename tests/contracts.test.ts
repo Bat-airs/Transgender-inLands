@@ -1,5 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import React from "react";
+import { renderToString } from "react-dom/server";
+import { CacheProvider } from "@emotion/react";
+import { Box, Button, CssBaseline, GlobalStyles, ThemeProvider, Typography } from "@mui/material";
+import { createServerEmotionCache, THEME_PREPAINT_SCRIPT } from "~/lib/theme/emotion-cache";
 import { isProjectIdentifier } from "~/lib/contracts/identifiers";
+import { hasPermission, hasRole, needsGate, RBAC_PERMS, RBAC_ROLES } from "~/lib/contracts/rbac";
 import {
   authErrorResponse,
   authorizationFailureResponse,
@@ -39,6 +45,18 @@ describe("Prefix Registry & Public Identifiers", () => {
     expect(isProjectIdentifier(uid, "sess")).toBe(false);
     expect(isProjectIdentifier(sid, "sess")).toBe(true);
 
+    // 验证生成的 Base62 标识符包含数字、大写字母与小写字母（不会退化为纯小写 hex）
+    const sample = Array.from({ length: 32 }, () => createProjectIdentifier("post"));
+    for (const id of sample) {
+      expect(isProjectIdentifier(id, "post")).toBe(true);
+    }
+    const joinedSuffixes = sample.map((id) => id.slice("post_".length)).join("");
+    expect(joinedSuffixes).toMatch(/[A-Z]/);
+    expect(joinedSuffixes).toMatch(/[a-z]/);
+    expect(joinedSuffixes).toMatch(/[0-9]/);
+    // 兼容历史 32 位小写 hex 标识符
+    expect(isProjectIdentifier("user_c1521f53522b60fdd6cc710d47ad1967", "user")).toBe(true);
+
     for (const bad of [
       "12345",
       "550e8400-e29b-41d4-a716-446655440000",
@@ -53,9 +71,19 @@ describe("Prefix Registry & Public Identifiers", () => {
 });
 
 describe("Dual Error Response Contract", () => {
-  it("matches AGENT.md error structures", () => {
+  it("matches AGENT.md structured error formats", () => {
     const missing = authorizationFailureResponse("missing_token");
-    expect(missing).toEqual({ status: 401, body: { detail: "Unauthorized" } });
+    expect(missing).toEqual({
+      status: 401,
+      body: {
+        error: {
+          message: "Unauthorized",
+          type: "authentication_error",
+          param: null,
+          code: "unauthorized",
+        },
+      },
+    });
 
     const invalid = authorizationFailureResponse("invalid_token");
     expect(invalid.status).toBe(401);
@@ -63,9 +91,16 @@ describe("Dual Error Response Contract", () => {
       authErrorResponse(401, "invalid_token", "Invalid or expired authentication token"),
     );
 
-    const detail = detailErrorResponse("not_found");
-    expect(detail).toEqual({ detail: "The requested resource was not found." });
-    expect(businessErrorCodeFromDetail(detail.detail)).toBe("not_found");
+    const notFound = detailErrorResponse("not_found");
+    expect(notFound).toEqual({
+      error: {
+        message: "The requested resource was not found.",
+        type: "not_found_error",
+        param: null,
+        code: "not_found",
+      },
+    });
+    expect(businessErrorCodeFromDetail(notFound.error.message)).toBe("not_found");
   });
 });
 
@@ -120,6 +155,39 @@ describe("Project HS256 JWT & Route Classifier", () => {
       path: "files",
       binaryUpload: true,
       maxBodyBytes: 6_000_000,
+    });
+    expect(classifyBackendRoute(["auth", "permissions"], "GET")).toEqual({
+      scope: "sessions:read",
+      path: "auth/permissions",
+    });
+    expect(classifyBackendRoute(["admin", "rbac", "roles"], "GET")).toEqual({
+      scope: "admin:read",
+      path: "admin/rbac/roles",
+    });
+    expect(classifyBackendRoute(["admin", "users", uid, "roles"], "PUT")).toEqual({
+      scope: "admin:write",
+      path: `admin/users/${uid}/roles`,
+    });
+    expect(classifyBackendRoute(["admin", "users", "bad_id", "roles"], "PUT")).toBeNull();
+    expect(classifyBackendRoute(["posts", pid, "like"], "POST")).toEqual({
+      scope: "posts:write",
+      path: `posts/${pid}/like`,
+    });
+    expect(classifyBackendRoute(["posts", pid, "like"], "DELETE")).toEqual({
+      scope: "posts:write",
+      path: `posts/${pid}/like`,
+    });
+    expect(classifyBackendRoute(["posts", pid, "bookmark"], "POST")).toEqual({
+      scope: "posts:read",
+      path: `posts/${pid}/bookmark`,
+    });
+    expect(classifyBackendRoute(["posts", pid, "bookmark"], "DELETE")).toEqual({
+      scope: "posts:read",
+      path: `posts/${pid}/bookmark`,
+    });
+    expect(classifyBackendRoute(["bookmarks"], "GET")).toEqual({
+      scope: "posts:read",
+      path: "bookmarks",
     });
     expect(classifyBackendRoute(["files", fid], "GET")).toEqual({
       scope: null,
@@ -252,13 +320,20 @@ describe("Client /backend-api auto-refresh via /api/auth/session", () => {
 describe("ProductPageSkeleton route-family resolver", () => {
   it("maps each route family to its matching Skeleton geometry", () => {
     expect(getProductSkeletonVariant("/")).toBe("directory");
-    expect(getProductSkeletonVariant("/memorial")).toBe("directory");
     expect(getProductSkeletonVariant("/feed")).toBe("feed");
-    expect(getProductSkeletonVariant("/feed/post_0123456789abcdef")).toBe("postDetail");
+    expect(getProductSkeletonVariant("/bookmarks")).toBe("feed");
+    expect(getProductSkeletonVariant("/feed/post_7Kz9mQ2xR4pL8nV3wB6yT1aC")).toBe("postDetail");
+    expect(getProductSkeletonVariant("/memorial")).toBe("memorial");
+    expect(getProductSkeletonVariant("/meet")).toBe("meet");
+    expect(getProductSkeletonVariant("/chat")).toBe("chat");
     expect(getProductSkeletonVariant("/gate")).toBe("quiz");
-    expect(getProductSkeletonVariant("/account")).toBe("form");
-    expect(getProductSkeletonVariant("/login")).toBe("form");
-    expect(getProductSkeletonVariant("/u/user_0123456789abcdef")).toBe("detail");
+    expect(getProductSkeletonVariant("/account")).toBe("account");
+    expect(getProductSkeletonVariant("/login")).toBe("login");
+    expect(getProductSkeletonVariant("/coins")).toBe("coins");
+    expect(getProductSkeletonVariant("/tickets")).toBe("tickets");
+    expect(getProductSkeletonVariant("/u/user_7Kz9mQ2xR4pL8nV3wB6yT1aC")).toBe("profile");
+    expect(getProductSkeletonVariant("/themes")).toBe("themes");
+    expect(getProductSkeletonVariant("/admin")).toBe("admin");
   });
 });
 
@@ -307,6 +382,48 @@ describe("Draft autosave snapshot & tag normalization", () => {
     });
     expect(a).toBe(b);
     expect(a).not.toBe(c);
+  });
+});
+
+describe("RBAC & Gate Permission Helpers", () => {
+  it("distinguishes pending_gate, member, and admin sessions accurately", () => {
+    const pendingSession = {
+      is_admin: false,
+      gate_passed: false,
+      roles: [RBAC_ROLES.PENDING_GATE],
+      permissions: [
+        RBAC_PERMS.AUTH_SESSION_MANAGE,
+        RBAC_PERMS.PROFILE_READ_SELF,
+        RBAC_PERMS.GATE_QUIZ_TAKE,
+        RBAC_PERMS.TICKETS_USE,
+      ],
+    };
+    expect(needsGate(pendingSession)).toBe(true);
+    expect(hasRole(pendingSession, RBAC_ROLES.PENDING_GATE)).toBe(true);
+    expect(hasPermission(pendingSession, RBAC_PERMS.GATE_QUIZ_TAKE)).toBe(true);
+    expect(hasPermission(pendingSession, RBAC_PERMS.TICKETS_USE)).toBe(true);
+    expect(hasPermission(pendingSession, RBAC_PERMS.POSTS_WRITE)).toBe(false);
+    expect(hasPermission(pendingSession, RBAC_PERMS.CHAT_USE)).toBe(false);
+    expect(hasPermission(pendingSession, RBAC_PERMS.ADMIN_ACCESS)).toBe(false);
+
+    const memberSession = {
+      is_admin: false,
+      gate_passed: true,
+      roles: [RBAC_ROLES.MEMBER],
+      permissions: [
+        RBAC_PERMS.AUTH_SESSION_MANAGE,
+        RBAC_PERMS.PROFILE_READ_SELF,
+        RBAC_PERMS.PROFILE_WRITE_SELF,
+        RBAC_PERMS.POSTS_WRITE,
+        RBAC_PERMS.MEET_USE,
+        RBAC_PERMS.CHAT_USE,
+        RBAC_PERMS.COINS_USE,
+      ],
+    };
+    expect(needsGate(memberSession)).toBe(false);
+    expect(hasPermission(memberSession, RBAC_PERMS.POSTS_WRITE)).toBe(true);
+    expect(hasPermission(memberSession, RBAC_PERMS.CHAT_USE)).toBe(true);
+    expect(hasPermission(memberSession, RBAC_PERMS.ADMIN_ACCESS)).toBe(false);
   });
 });
 
@@ -394,5 +511,44 @@ describe("MUI Theme System (per-theme radius + composable surface x geometry)", 
     });
     expect(previewTheme.palette.mode).toBe("dark");
     expect(previewTheme.components?.MuiCssBaseline).toBeUndefined();
+  });
+
+  it("emits zero inline <style data-emotion> tags during SSR when using createServerEmotionCache", () => {
+    const cache = createServerEmotionCache();
+    const theme = createWorkspaceTheme({
+      colorThemeId: "mtf",
+      surface: "specular",
+      geometry: "liquid",
+    });
+
+    const html = renderToString(
+      React.createElement(
+        CacheProvider,
+        { value: cache },
+        React.createElement(
+          ThemeProvider,
+          { theme },
+          React.createElement(CssBaseline),
+          React.createElement(GlobalStyles, { styles: { body: { color: "red" } } }),
+          React.createElement(
+            Box,
+            { sx: { p: 2 } },
+            React.createElement(Typography, { variant: "h6" }, "MTF群岛"),
+            React.createElement(Button, { variant: "contained" }, "进入"),
+          ),
+        ),
+      ),
+    );
+
+    expect(html).not.toContain("<style");
+    expect(html).toContain("MTF群岛");
+    expect(html).toContain("MuiButton-root");
+    expect(html).toMatch(/css-[a-z0-9]+/);
+
+    // 首屏预绘制脚本包含全部 20 套主题底色，防止暗色闪白与无样式 FOUC
+    expect(THEME_PREPAINT_SCRIPT).toContain("data-ssr-hydrating");
+    for (const color of COLOR_THEMES) {
+      expect(THEME_PREPAINT_SCRIPT).toContain(`"${color.id}":["${color.paper}"`);
+    }
   });
 });

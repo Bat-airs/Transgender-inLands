@@ -4,6 +4,7 @@ import AppBar from "@mui/material/AppBar";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import Drawer from "@mui/material/Drawer";
 import Fade from "@mui/material/Fade";
@@ -31,8 +32,10 @@ import LocalFloristOutlinedIcon from "@mui/icons-material/LocalFloristOutlined";
 import ManageAccountsOutlinedIcon from "@mui/icons-material/ManageAccountsOutlined";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
+import BookmarkBorderRoundedIcon from "@mui/icons-material/BookmarkBorderRounded";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import type { AppSession } from "~/lib/server/auth.server";
+import { hasPermission, needsGate, RBAC_PERMS } from "~/lib/contracts/rbac";
 import { useWorkspaceTheme } from "~/lib/theme/theme-context";
 import { clearClientAccessToken } from "~/lib/client/api";
 import { ThemePickerButton } from "./ThemePickerPopover";
@@ -185,7 +188,7 @@ export function WorkspaceShell({
           const visibleItems = group.items.filter(
             (i) =>
               (!i.authOnly || Boolean(session)) &&
-              (!i.adminOnly || session?.is_admin === true),
+              (!i.adminOnly || hasPermission(session, RBAC_PERMS.ADMIN_ACCESS)),
           );
           if (!visibleItems.length) return null;
           return (
@@ -200,10 +203,11 @@ export function WorkspaceShell({
               {/* Cloudreve 规范：独立圆角导航行之间显式保留 4px (gap: 0.5) 间距 */}
               <Stack sx={{ gap: 0.5 }}>
                 {visibleItems.map((item) => {
+                  const navPath = isCrossRoutePending ? pendingPath : location.pathname;
                   const selected =
                     item.to === "/"
-                      ? location.pathname === "/"
-                      : location.pathname.startsWith(item.to);
+                      ? navPath === "/"
+                      : navPath.startsWith(item.to);
                   return (
                     <ListItemButton
                       key={item.to}
@@ -223,6 +227,15 @@ export function WorkspaceShell({
                         primary={item.label}
                         slotProps={{ primary: { variant: "body2", sx: { fontWeight: selected ? 600 : 400 } } }}
                       />
+                      {item.to === "/gate" && needsGate(session) && (
+                        <Chip
+                          size="small"
+                          color="warning"
+                          variant="outlined"
+                          label="待完成"
+                          sx={{ height: 20, fontSize: "0.68rem", ml: 0.5 }}
+                        />
+                      )}
                     </ListItemButton>
                   );
                 })}
@@ -234,10 +247,12 @@ export function WorkspaceShell({
     </Box>
   );
 
-  const skeletonVariant = getProductSkeletonVariant(pendingPath || location.pathname);
-  const isFullViewportPage = location.pathname.startsWith("/chat");
+  const shouldShowPendingSkeleton = showPendingSkeleton && isCrossRoutePending;
+  const effectivePath = shouldShowPendingSkeleton ? pendingPath : location.pathname;
+  const skeletonVariant = getProductSkeletonVariant(effectivePath);
+  const isFullViewportPage = effectivePath.startsWith("/chat");
   const isDedicatedAdminShell =
-    session?.is_admin === true &&
+    hasPermission(session, RBAC_PERMS.ADMIN_ACCESS) &&
     (location.pathname === "/admin" || location.pathname.startsWith("/admin/"));
   const displayName =
     session?.user.displayName ?? session?.user.name ?? "群岛成员";
@@ -378,6 +393,22 @@ export function WorkspaceShell({
                   />
                 </MenuItem>
 
+                <MenuItem
+                  onClick={() => {
+                    handleCloseAccountMenu();
+                    navigate("/bookmarks");
+                  }}
+                  sx={{ borderRadius: "10px", py: 1 }}
+                >
+                  <ListItemIcon>
+                    <BookmarkBorderRoundedIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="我的书签"
+                    slotProps={{ primary: { variant: "body2", sx: { fontWeight: 500 } } }}
+                  />
+                </MenuItem>
+
                 <Divider sx={{ my: 0.75 }} />
 
                 <MenuItem
@@ -468,7 +499,7 @@ export function WorkspaceShell({
           }
           data-ssr-root="mtf-inlands"
         >
-          {showPendingSkeleton ? (
+          {shouldShowPendingSkeleton ? (
             <ProductPageSkeleton reducedMotion={reducedMotion} variant={skeletonVariant} />
           ) : (
             <Fade

@@ -18,6 +18,9 @@ export interface BackendAuthSession {
   expiresAt: number;
   isNewUser: boolean;
   isAdmin: boolean;
+  gatePassed: boolean;
+  roles: string[];
+  permissions: string[];
   profileVersion: number;
   profile: UserSummary;
 }
@@ -33,6 +36,9 @@ export interface UserInfoStatus {
   session_id: string;
   profile_version: number;
   is_admin: boolean;
+  gate_passed: boolean;
+  roles: string[];
+  permissions: string[];
   profile: UserSummary | null;
   retry_after_ms: number;
 }
@@ -49,6 +55,9 @@ export class BackendAuthError extends Error {
 
 const optionalString = (v: unknown): string | null =>
   typeof v === "string" && v.trim() ? v.trim() : null;
+
+const stringArray = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((item): item is string => typeof item === "string" && item.trim() !== "") : [];
 
 export function backendApiBase(): URL {
   const configured =
@@ -145,6 +154,9 @@ export async function provisionAuthUserSession(
     expiresAt: raw.expires_at,
     isNewUser: Boolean(raw.is_new_user),
     isAdmin: Boolean(raw.is_admin),
+    gatePassed: Boolean(raw.gate_passed),
+    roles: stringArray(raw.roles),
+    permissions: stringArray(raw.permissions),
     profileVersion:
       typeof raw.profile_version === "number" && raw.profile_version >= 0
         ? raw.profile_version
@@ -183,6 +195,9 @@ async function profileRequest(
     profile_version:
       typeof raw?.profile_version === "number" ? raw.profile_version : 1,
     is_admin: Boolean(raw?.is_admin),
+    gate_passed: Boolean(raw?.gate_passed),
+    roles: stringArray(raw?.roles),
+    permissions: stringArray(raw?.permissions),
     profile: p
       ? {
           name: optionalString(p.name),

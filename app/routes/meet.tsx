@@ -19,6 +19,8 @@ import { getServerSession } from "~/lib/server/auth.server";
 import { backendServerGet } from "~/lib/server/inlands-gateway.server";
 import { backendRequest } from "~/lib/client/api";
 import { useAppSession } from "~/lib/client/session-context";
+import { hasPermission, RBAC_PERMS } from "~/lib/contracts/rbac";
+import { GateRequiredView } from "~/components/GateRequiredView";
 
 const OFFLINE_MEET_SAFETY_TIPS = [
   "第一次见面约在公共场所（商场、咖啡店、白天），不要去对方住处，也不要让对方来你家。",
@@ -43,17 +45,20 @@ interface BottleItem {
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getServerSession(request);
   if (!session) return redirect("/login?callbackUrl=/meet");
+  if (!hasPermission(session, RBAC_PERMS.MEET_USE)) {
+    return { gateLocked: true, items: [] as BottleItem[], cities: [] as string[] };
+  }
   const [res, cfg] = await Promise.all([
     backendServerGet<{ items: BottleItem[] }>("meet/bottles", session.accessToken).catch(() => ({
       items: [],
     })),
     backendServerGet<{ cities: string[] }>("site/config").catch(() => ({ cities: [] })),
   ]);
-  return { items: res.items ?? [], cities: cfg.cities ?? [] };
+  return { gateLocked: false, items: res.items ?? [], cities: cfg.cities ?? [] };
 }
 
 export default function MeetPage() {
-  const { items, cities } = useLoaderData<typeof loader>();
+  const { gateLocked, items, cities } = useLoaderData<typeof loader>();
   const session = useAppSession();
   const revalidator = useRevalidator();
   const { enqueueSnackbar } = useSnackbar();
@@ -62,6 +67,10 @@ export default function MeetPage() {
   const [city, setCity] = useState("");
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  if (gateLocked || (session && !hasPermission(session, RBAC_PERMS.MEET_USE))) {
+    return <GateRequiredView featureName="漂流瓶" />;
+  }
 
   const handleToss = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -43,6 +43,9 @@ func TestPatchMe422FieldValidation(t *testing.T) {
 	if len(resp.Errors) != 1 || resp.Errors[0].Field != "birthday" || resp.Errors[0].Location != "body.birthday" {
 		t.Fatalf("expected single birthday field error, got %+v", resp)
 	}
+	if resp.Error.Type == nil || *resp.Error.Type != "invalid_request_error" || resp.Error.Param == nil || *resp.Error.Param != "birthday" {
+		t.Fatalf("expected structured error object pointing to birthday, got %+v", resp.Error)
+	}
 
 	// 2) 多字段同时出错（含嵌套对象 contacts[0].value 和 intent[0]）
 	multi := `{"city":"火星","birthday":"2099-01-01","intent":["invalid_intent"],"contacts":[{"type":"tg","value":""}]}`

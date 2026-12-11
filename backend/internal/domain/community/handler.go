@@ -11,12 +11,14 @@ import (
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/profiles"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
+	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
 
 type Handler struct {
 	Store *store.Store
 	Hub   *ChatHub
+	RBAC  *rbac.Service
 }
 
 func nsPtr(ns sql.NullString) *string {

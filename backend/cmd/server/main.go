@@ -11,6 +11,7 @@ import (
 
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
 	"github.com/luminet2023/transgender-inlands/backend/internal/config"
+	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/router"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 	"github.com/luminet2023/transgender-inlands/backend/migrations"
@@ -24,6 +25,9 @@ func main() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	st, err := store.Open(ctx, cfg.MySQLDSN, cfg.RedisURL, cfg.RedisKeyPrefix, migrations.InitSQL)
+	if err == nil {
+		err = rbac.NewService(st).EnsureSeeded(ctx)
+	}
 	cancel()
 	if err != nil {
 		log.Fatalf("store init failed: %v", err)

@@ -2,10 +2,16 @@ package id
 
 import (
 	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"regexp"
 	"strings"
+)
+
+const (
+	base62Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	suffixLength   = 24
+	// 62 * 4 = 248：拒绝采样阈值，消除 256 % 62 的取模偏差，保证 62 个字符严格均匀分布。
+	maxUnbiasedByte = 248
 )
 
 // Prefix 严格对应根目录 AGENT.md 中的 Prefix Registry。
@@ -74,16 +80,30 @@ func IsAnyRegistered(value string) bool {
 	return exists
 }
 
-// New 生成加密安全的 <prefix>_<32位hex> 对外标识符。
+// New 生成加密安全、严格均匀分布的 <prefix>_<24位Base62> 对外标识符（约 143 bit 熵，包含数字与大小写字母）。
 func New(prefix Prefix) (string, error) {
 	if _, ok := registeredPrefixes[prefix]; !ok {
 		return "", fmt.Errorf("unregistered identifier prefix: %s", prefix)
 	}
-	buf := make([]byte, 16)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
+	out := make([]byte, suffixLength)
+	buf := make([]byte, 32)
+	filled := 0
+	for filled < suffixLength {
+		if _, err := rand.Read(buf); err != nil {
+			return "", err
+		}
+		for _, b := range buf {
+			if b >= maxUnbiasedByte {
+				continue
+			}
+			out[filled] = base62Alphabet[b%byte(len(base62Alphabet))]
+			filled++
+			if filled == suffixLength {
+				break
+			}
+		}
 	}
-	return string(prefix) + "_" + hex.EncodeToString(buf), nil
+	return string(prefix) + "_" + string(out), nil
 }
 
 func MustNew(prefix Prefix) string {

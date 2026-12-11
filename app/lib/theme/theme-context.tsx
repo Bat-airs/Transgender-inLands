@@ -3,10 +3,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import { keyframes } from "@emotion/react";
 import { Box, CssBaseline, GlobalStyles, ThemeProvider, alpha } from "@mui/material";
 import { createWorkspaceTheme, type ThemeMode } from "./create-theme";
@@ -247,12 +251,14 @@ export function WorkspaceThemeProvider({
 }) {
   const [prefs, setPrefs] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
   const [systemDark, setSystemDark] = useState(false);
+  const [themeReady, setThemeReady] = useState(false);
   const [bgHint, setBgHint] = useState("只保存在当前浏览器本地，不会上传服务器");
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     setSystemDark(mq.matches);
     setPrefs(readStoredPreferences());
+    setThemeReady(true);
 
     const onMedia = (e: MediaQueryListEvent) => setSystemDark(e.matches);
     mq.addEventListener("change", onMedia);
@@ -276,6 +282,20 @@ export function WorkspaceThemeProvider({
       window.removeEventListener("storage", onStorage);
     };
   }, []);
+
+  // 在真实主题的 Emotion CSS 通过 useInsertionEffect 同步写入 <head> 后，
+  // 立即解除首屏水合隐藏，让用户直接看到完整渲染的自定义主题（无 FOUC、无主题突变）。
+  useIsomorphicLayoutEffect(() => {
+    if (!themeReady) return;
+    const win = window as unknown as { __inlandsRevealTimer?: number };
+    if (win.__inlandsRevealTimer) {
+      window.clearTimeout(win.__inlandsRevealTimer);
+      delete win.__inlandsRevealTimer;
+    }
+    document.documentElement.removeAttribute("data-ssr-hydrating");
+    document.documentElement.style.removeProperty("background-color");
+    document.documentElement.style.removeProperty("color-scheme");
+  }, [themeReady]);
 
   const resolvedTokens = useMemo(
     () => resolveColorTheme(prefs.colorTheme, systemDark),

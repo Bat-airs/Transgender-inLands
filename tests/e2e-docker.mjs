@@ -65,11 +65,14 @@ await test("GET /backend-api/profiles/me 无效 Token 返回 401 结构化 error
   assert.equal(j.error?.param, null);
 });
 
-await test("GET /backend-api/profiles/12345 拒绝纯数字 ID 并返回 404 detail", async () => {
+await test("GET /backend-api/profiles/12345 拒绝纯数字 ID 并返回 404 结构化 error", async () => {
   const r = await fetch(`${BASE}/backend-api/profiles/12345`);
   assert.equal(r.status, 404);
   const j = await r.json();
-  assert.equal(typeof j.detail, "string");
+  assert.equal(j.error?.type, "not_found_error");
+  assert.equal(j.error?.code, "not_found");
+  assert.equal(j.error?.param, null);
+  assert.equal(typeof j.error?.message, "string");
 });
 
 await test("GET /api/auth/session 与 POST /api/auth/signin/mtf 透传 login_hint 和 kc_idp_hint", async () => {

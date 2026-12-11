@@ -14,6 +14,8 @@ export class ApiClientError extends Error {
     public readonly detail: string,
     public readonly retryAfterMs: number | null = null,
     public readonly fieldErrors: FieldValidationError[] = [],
+    public readonly type: string | null = null,
+    public readonly param: string | null = null,
   ) {
     super(detail || code);
   }
@@ -135,9 +137,11 @@ function parseError(
       : [];
     if (obj.error && typeof obj.error === "object") {
       const e = obj.error as Record<string, unknown>;
-      const code = typeof e.code === "string" ? e.code : "auth_error";
+      const code = typeof e.code === "string" ? e.code : "request_failed";
       const message = typeof e.message === "string" ? e.message : code;
-      return new ApiClientError(status, code, message, retryAfterMs, rawErrors);
+      const errType = typeof e.type === "string" ? e.type : null;
+      const errParam = typeof e.param === "string" ? e.param : null;
+      return new ApiClientError(status, code, message, retryAfterMs, rawErrors, errType, errParam);
     }
     if (typeof obj.detail === "string") {
       const code =

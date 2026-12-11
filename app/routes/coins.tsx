@@ -11,6 +11,9 @@ import Typography from "@mui/material/Typography";
 import { getServerSession } from "~/lib/server/auth.server";
 import { backendServerGet } from "~/lib/server/inlands-gateway.server";
 import { backendRequest } from "~/lib/client/api";
+import { useAppSession } from "~/lib/client/session-context";
+import { hasPermission, RBAC_PERMS } from "~/lib/contracts/rbac";
+import { GateRequiredView } from "~/components/GateRequiredView";
 
 interface CoinTxn {
   txn_id: string;
@@ -23,19 +26,30 @@ interface CoinTxn {
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getServerSession(request);
   if (!session) return redirect("/login?callbackUrl=/coins");
+  if (!hasPermission(session, RBAC_PERMS.COINS_USE)) {
+    return {
+      gateLocked: true,
+      data: { balance: 0, checked_in_today: false, transactions: [] as CoinTxn[] },
+    };
+  }
   const data = await backendServerGet<{
     balance: number;
     checked_in_today: boolean;
     transactions: CoinTxn[];
   }>("coins", session.accessToken);
-  return { data };
+  return { gateLocked: false, data };
 }
 
 export default function CoinsPage() {
-  const { data } = useLoaderData<typeof loader>();
+  const { gateLocked, data } = useLoaderData<typeof loader>();
+  const session = useAppSession();
   const revalidator = useRevalidator();
   const { enqueueSnackbar } = useSnackbar();
   const [busy, setBusy] = useState(false);
+
+  if (gateLocked || (session && !hasPermission(session, RBAC_PERMS.COINS_USE))) {
+    return <GateRequiredView featureName="鱼板币与签到" />;
+  }
 
   const handleCheckin = async () => {
     setBusy(true);

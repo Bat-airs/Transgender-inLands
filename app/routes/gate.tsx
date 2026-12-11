@@ -3,6 +3,7 @@ import {
   Link,
   redirect,
   useLoaderData,
+  useSearchParams,
   type LoaderFunctionArgs,
 } from "react-router";
 import { useSnackbar } from "notistack";
@@ -33,6 +34,7 @@ import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import { getServerSession } from "~/lib/server/auth.server";
 import { backendServerGet } from "~/lib/server/inlands-gateway.server";
 import { backendRequest } from "~/lib/client/api";
+import { useRefreshAppSession } from "~/lib/client/session-context";
 
 interface GateThemeSpec {
   key: string;
@@ -133,7 +135,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export default function GatePage() {
   const { meta } = useLoaderData<typeof loader>();
+  const [searchParams] = useSearchParams();
+  const refreshAppSession = useRefreshAppSession();
   const { enqueueSnackbar } = useSnackbar();
+  const rawFrom = searchParams.get("from")?.trim() ?? "";
+  const returnTo =
+    rawFrom.startsWith("/") && !rawFrom.startsWith("//") && rawFrom !== "/gate"
+      ? rawFrom
+      : "/account";
 
   const [gatePassed, setGatePassed] = useState(meta.gate_passed);
   const [attemptsLeft, setAttemptsLeft] = useState(meta.attempts_left);
@@ -207,6 +216,8 @@ export default function GatePage() {
       setAttemptsLeft((n) => Math.max(0, n - 1));
       if (res.passed) {
         setGatePassed(true);
+        // 立刻刷新客户端 Session 与 RBAC 权限快照，使全站受门禁页面无缝解锁
+        void refreshAppSession();
       }
       setStage("result");
       enqueueSnackbar(
@@ -697,9 +708,21 @@ export default function GatePage() {
             sx={{ alignItems: "center" }}
             action={
               result.passed ? (
-                <Button component={Link} to="/account" variant="contained" size="small">
-                  去填资料
-                </Button>
+                <Stack direction="row" spacing={1}>
+                  {returnTo !== "/account" && (
+                    <Button component={Link} to={returnTo} variant="contained" size="small">
+                      返回原页面
+                    </Button>
+                  )}
+                  <Button
+                    component={Link}
+                    to="/account"
+                    variant={returnTo === "/account" ? "contained" : "outlined"}
+                    size="small"
+                  >
+                    去填资料
+                  </Button>
+                </Stack>
               ) : (
                 <Stack direction="row" spacing={1}>
                   <Button
