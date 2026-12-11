@@ -1,0 +1,1 @@
+{"name":"transgender-inlands","private":true,"scripts":{"dev":"wrangler dev","db:local":"wrangler d1 execute transgender-inlands --local --file=schema.sql","deploy":"wrangler deploy"},"devDependencies":{"playwright-core":"^1.65.2","wrangler":"^4.113.0"}}

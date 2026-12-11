@@ -1,0 +1,44 @@
+name = "transgender-inlands"
+main = "src/index.js"
+compatibility_date = "2026-07-20"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# 后台由 worker 处理 /admin 再取 /admin.html；默认的「.html 去扩展名」重定向会形成
+# /admin → /admin.html → /admin 死循环，所以关掉自动重定向，路径原样取文件。
+html_handling = "none"
+run_worker_first = ["/api/*", "/admin", "/admin/*", "/admin.html"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "transgender-inlands"
+database_id = "ba8c9464-619f-4a37-9a9f-97ceccf36089"
+
+# 解散的群保留 3 天，到期清消息和 R2 附件（见 src/chat.js purgeExpiredGroups）
+[triggers]
+crons = ["23 4 * * *"]
+
+# 岛附件（txt / md ≤ 4MB，epub ≤ 10MB）。文件本体进 R2，D1 只存元数据（migrations/023_post_files.sql）。
+# 线上首次部署前先建桶：npx wrangler r2 bucket create transgender-inlands-files
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "transgender-inlands-files"
+
+[vars]
+MAIL_FROM = "noreply@mail.example.com"
+SITE_NAME = "MTF群岛"
+# 本地开发设成 "1"：验证码直接显示在登录页并在日志打一行，不发邮件
+DEV_MODE = "0"
+# MTF Auth（OIDC）：登录认证与邀请码完全委托给 auth.mtf.mom，本地只处理回调与 sub 映射
+MTF_AUTH_ISSUER = "https://auth.mtf.mom/realms/prod"
+MTF_AUTH_CLIENT_ID = "app_JHQwKlsILxN1Y9hnZ6Rf"
+# MTF_AUTH_CLIENT_SECRET  本地写在 .env 中，线上用 wrangler secret put MTF_AUTH_CLIENT_SECRET 写入
+# MTF_AUTH_REDIRECT_URI   缺省取「当前域名 + /api/auth/mtf/callback」，正式域名定了再配
+
+# 下面这些用 wrangler secret put 设置，别写进文件：
+# OTP_SALT            随机长串
+# RESEND_API_KEY      Resend 密钥
+# TURNSTILE_SECRET    Turnstile 服务端密钥（留空则跳过校验，仅限本地）
+# ADMIN_SETUP_TOKEN   可选：第一次创建后台管理员时要填的口令（不设 = 谁先打开谁建）
+
