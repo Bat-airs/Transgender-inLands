@@ -15,7 +15,6 @@ interface Target {
   binaryUpload?: boolean;
   binaryResponse?: boolean;
   sseStream?: boolean;
-  forwardClientIp?: boolean;
 }
 
 const noStore = { "Cache-Control": "private, no-store" };
@@ -57,11 +56,6 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
   }
   if (parts.length === 3 && parts[0] === "auth" && parts[1] === "sessions" && isProjectIdentifier(parts[2], "sess") && method === "DELETE") {
     return { scope: "sessions:write", path: `auth/sessions/${parts[2]}` };
-  }
-
-  // 本地邮箱验证码：发码为公开路由（后端自身三重限流），校码只走服务端内部调用
-  if (parts.length === 3 && parts[0] === "auth" && parts[1] === "email" && parts[2] === "send-code" && method === "POST") {
-    return { scope: null, path: "auth/email/send-code", maxBodyBytes: 10_000, forwardClientIp: true };
   }
 
   // 名录与个人扩展资料
@@ -319,9 +313,6 @@ async function proxy(request: Request, splat: string) {
     const reqUrl = new URL(request.url);
     const upstream = new URL(target.path, backendApiBase());
     upstream.search = reqUrl.search;
-    const forwardedFor = target.forwardClientIp
-      ? (request.headers.get("x-forwarded-for") ?? request.headers.get("x-real-ip") ?? "")
-      : "";
 
     const response = await fetch(upstream, {
       method: request.method,
@@ -333,7 +324,6 @@ async function proxy(request: Request, splat: string) {
             : "application/json",
         ...(contentType ? { "Content-Type": contentType } : {}),
         ...(forwardAuth ? { Authorization: forwardAuth } : {}),
-        ...(forwardedFor ? { "X-Forwarded-For": forwardedFor } : {}),
       },
       body,
       cache: "no-store",

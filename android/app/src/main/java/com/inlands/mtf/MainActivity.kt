@@ -70,8 +70,7 @@ class MainActivity : ComponentActivity() {
                     view: WebView,
                     request: WebResourceRequest,
                 ): Boolean {
-                    val url = request.url.toString()
-                    if (isInternal(url)) return false
+                    if (isInternal(request.url)) return false
                     // 外链交给系统浏览器
                     runCatching {
                         startActivity(Intent(Intent.ACTION_VIEW, request.url))
@@ -136,16 +135,10 @@ class MainActivity : ComponentActivity() {
         return saved ?: DEFAULT_BASE_URL
     }
 
-    private fun isInternal(url: String): Boolean {
-        val hosts = listOf(
-            "http://127.0.0.1:8787",
-            "http://localhost:8787",
-            "http://10.0.2.2",
-            "https://inlands.mtf.mom",
-            "https://mtf.mom",
-            "https://mtf-auth",
-        )
-        return hosts.any { url.startsWith(it) }
+    private fun isInternal(uri: Uri): Boolean = when (uri.scheme) {
+        "http" -> uri.host in setOf("127.0.0.1", "localhost", "10.0.2.2")
+        "https" -> uri.host in setOf("inlands.mtf.mom", "mtf.mom", "auth.mtf.mom")
+        else -> false
     }
 
     override fun onDestroy() {

@@ -1,82 +1,19 @@
 // 管理后台「鱼板币任务」面板 UI 验证（无头 Chrome + CDP）：
 //   node tests/admin-coin-tasks-ui.mjs
 // 验证：导航出现「鱼板币任务」、面板有发布表单（受众/周期/达成条件）、截图留档。
+import { mtfSession } from "./mtf-session.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 const BASE = process.env.BASE || "http://127.0.0.1:8787";
-const MAILPIT = process.env.MAILPIT || "http://127.0.0.1:8025";
-const EMAIL = (process.env.BOOTSTRAP_ADMIN_EMAIL || "admin@inlands.local").trim().toLowerCase();
 const OUT = process.env.SHOT_OUT || path.resolve("tests/.shots");
 const CHROME = process.env.CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const PORT = 9334;
 
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const cookieHeader = (setCookies) => (setCookies ?? []).map((c) => c.split(";")[0]).join("; ");
-
-async function getCsrf() {
-  const res = await fetch(`${BASE}/api/auth/csrf`);
-  const cookies = res.headers.getSetCookie?.() ?? [];
-  const body = await res.json();
-  return { token: body.csrfToken, cookie: cookieHeader(cookies) };
-}
-
-async function sendCode() {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const res = await fetch(`${BASE}/backend-api/auth/email/send-code`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: EMAIL }),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (res.status === 200) return;
-    if (res.status === 429) {
-      const waitMs = Math.min(70_000, Math.max(3_000, Number(body.retry_after_ms) || 20_000));
-      console.log(`send-code 限流，${Math.ceil(waitMs / 1000)}s 后重试…`);
-      await sleep(waitMs);
-      continue;
-    }
-    throw new Error(`send-code ${res.status}`);
-  }
-  throw new Error("send-code 多次被限流");
-}
-
-async function waitCode(timeoutMs = 20_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const list = await (await fetch(`${MAILPIT}/api/v1/messages?limit=30`)).json();
-    const hit = (list.messages ?? []).find((m) =>
-      (m.To ?? []).some((t) => String(t.Address ?? "").toLowerCase() === EMAIL),
-    );
-    if (hit) {
-      const detail = await (await fetch(`${MAILPIT}/api/v1/message/${hit.ID}`)).json();
-      const match = `${detail.Subject ?? ""}\n${detail.Text ?? ""}`.match(/(?<!\d)(\d{6})(?!\d)/);
-      if (match) return match[1];
-    }
-    await sleep(400);
-  }
-  throw new Error("验证码未到（mailsink）");
-}
-
-async function signIn(code) {
-  const { token, cookie } = await getCsrf();
-  const form = new URLSearchParams({ csrfToken: token, callbackUrl: `${BASE}/admin`, email: EMAIL, code });
-  const res = await fetch(`${BASE}/api/auth/callback/credentials`, {
-    method: "POST",
-    redirect: "manual",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
-    body: form.toString(),
-  });
-  assert.equal(res.status, 302);
-  const payload = (res.headers.getSetCookie?.() ?? []).find((c) => c.includes("authjs.session-token"));
-  assert.ok(payload, "no session cookie");
-  const [name, ...rest] = payload.split(";")[0].split("=");
-  return { name, value: rest.join("=") };
-}
-
 function makeCdp(ws) {
   let id = 0;
   const pending = new Map();
@@ -136,9 +73,7 @@ async function startChrome() {
   throw new Error("chrome devtools 未就绪");
 }
 
-await sendCode();
-const code = await waitCode();
-const session = await signIn(code);
+const session = await mtfSession(BASE, "MTF_E2E_ADMIN_SESSION");
 
 const { proc, page } = await startChrome();
 let ws;

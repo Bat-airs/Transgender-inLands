@@ -1,12 +1,9 @@
 // 本站头像端到端验证（真实 HTTP）：上传图片 → PATCH 头像 → session / 公开资料同步 → 非法来源拒绝 → 移除
 // 用法：node tests/avatar-local.mjs
-// 需要 Docker Compose 全栈已启动（web 8787 / mailsink 8025），并使用有 profiles:write 的账号：
-//   AVATAR_TEST_EMAIL=admin@inlands.local node tests/avatar-local.mjs
+import { mtfSession } from "./mtf-session.mjs";
 import assert from "node:assert/strict";
 
 const BASE = (process.env.BASE || "http://127.0.0.1:8787").replace(/\/+$/, "");
-const MAILPIT = (process.env.MAILPIT || "http://127.0.0.1:8025").replace(/\/+$/, "");
-const EMAIL = process.env.AVATAR_TEST_EMAIL || "admin@inlands.local";
 
 // 1x1 透明 PNG
 const PNG = Buffer.from(
@@ -19,76 +16,6 @@ async function test(name, fn) {
   await fn();
   passed++;
   console.log("✓", name);
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const cookieHeader = (setCookies) =>
-  (setCookies ?? []).map((c) => c.split(";")[0]).join("; ");
-
-async function getCsrf() {
-  const res = await fetch(`${BASE}/api/auth/csrf`);
-  assert.equal(res.status, 200, "csrf status");
-  const body = await res.json();
-  return { token: body.csrfToken, cookie: cookieHeader(res.headers.getSetCookie?.() ?? []) };
-}
-
-async function sendCode() {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const res = await fetch(`${BASE}/backend-api/auth/email/send-code`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: EMAIL }),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (res.status === 200) return;
-    if (res.status === 429) {
-      const waitMs = Math.min(65_000, Math.max(2_000, Number(body.retry_after_ms) || 15_000));
-      console.log(`send-code 限流，${Math.ceil(waitMs / 1000)}s 后重试…`);
-      await sleep(waitMs);
-      continue;
-    }
-    throw new Error(`send-code ${res.status} ${JSON.stringify(body)}`);
-  }
-  throw new Error("send-code 多次被限流");
-}
-
-async function waitCode(sinceMs) {
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    const list = await (await fetch(`${MAILPIT}/api/v1/messages?limit=30`)).json();
-    for (const m of list.messages ?? []) {
-      const to = (m.To ?? []).map((t) => String(t.Address ?? "").toLowerCase());
-      if (!to.includes(EMAIL.toLowerCase())) continue;
-      if (sinceMs && m.Created && Date.parse(m.Created) < sinceMs - 5000) continue;
-      const detail = await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json();
-      const match = `${detail.Subject ?? ""}\n${detail.Text ?? ""}`.match(/(?<!\d)(\d{6})(?!\d)/);
-      if (match) return match[1];
-    }
-    await sleep(400);
-  }
-  throw new Error(`未收到发往 ${EMAIL} 的验证码`);
-}
-
-async function signIn(code) {
-  const { token, cookie } = await getCsrf();
-  const form = new URLSearchParams({
-    csrfToken: token,
-    callbackUrl: `${BASE}/account`,
-    email: EMAIL,
-    code,
-  });
-  const res = await fetch(`${BASE}/api/auth/callback/credentials`, {
-    method: "POST",
-    redirect: "manual",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
-    body: form.toString(),
-  });
-  assert.equal(res.status, 302, `signin status ${res.status}`);
-  const session = (res.headers.getSetCookie?.() ?? []).find((c) =>
-    c.includes("authjs.session-token"),
-  );
-  assert.ok(session, "authjs.session-token 未下发");
-  return cookieHeader([session]);
 }
 
 async function backend(path, { method = "GET", body, token } = {}) {
@@ -107,16 +34,7 @@ async function backend(path, { method = "GET", body, token } = {}) {
 }
 
 // ---------- 流程 ----------
-const sentAt = Date.now();
-await sendCode();
-const code = await waitCode(sentAt);
-
-let cookie;
-await test("邮箱验证码登录成功", async () => {
-  cookie = await signIn(code);
-  assert.ok(cookie.includes("authjs.session-token"));
-});
-
+const { cookie } = await mtfSession(BASE);
 let session;
 await test("/api/auth/session 返回 accessToken", async () => {
   const res = await fetch(`${BASE}/api/auth/session`, { headers: { Cookie: cookie } });
@@ -134,8 +52,6 @@ await test("读取原始头像（用于收尾恢复）", async () => {
   const r = await backend("profiles/me", { token });
   assert.equal(r.status, 200);
   originalAvatar = r.json?.idp_profile?.avatar ?? null;
-  // 本地邮箱账号：前端据此隐藏 MTF Auth 专属入口；IDP 账号则为 idp。
-  assert.equal(r.json?.auth_source, "local");
 });
 
 await test("非法头像来源被拒绝：javascript: / data: / http:", async () => {
@@ -198,14 +114,14 @@ await test("本人访问主页 /u/:id 能看到新头像", async () => {
   assert.ok(html.includes(uploadedUrl), "主页 HTML 中缺少新头像地址");
 });
 
-await test("登录账号页渲染“修改头像”，不再出现 MTF Auth 托管", async () => {
+await test("账号页同时提供头像修改与 MTF Auth 资料同步", async () => {
   const res = await fetch(`${BASE}/account`, { headers: { Cookie: cookie } });
   assert.equal(res.status, 200);
   const html = await res.text();
   assert.ok(html.includes("修改头像"), "页面缺少“修改头像”按钮");
   assert.ok(!html.includes("本站头像可修改"), "页面仍有头像提示 chip");
-  assert.ok(!html.includes("MTF Auth 托管"), "页面仍显示 MTF Auth 托管");
-  assert.ok(!html.includes("去 MTF Auth 修改"), "页面仍有“去 MTF Auth 修改”入口");
+  assert.ok(html.includes("从 MTF Auth 同步"));
+  assert.ok(html.includes("MTF Auth 修改"));
 });
 
 await test("PATCH avatar='' 移除头像，session 同步清空", async () => {

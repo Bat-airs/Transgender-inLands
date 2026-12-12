@@ -52,15 +52,13 @@ func (m *Middleware) RequireServiceScope(scope string) gin.HandlerFunc {
 	}
 }
 
-func (m *Middleware) verifyActiveUserSession(c *gin.Context, scope string) (userID, sessionID string, ok bool) {
+func (m *Middleware) userSession(c *gin.Context, scope string) (*VerifiedToken, string) {
 	vt, reason := m.Verifier.Verify(c.GetHeader("Authorization"), scope, id.User)
 	if reason != "" {
-		httpx.SendAuthorizationFailure(c, reason)
-		return "", "", false
+		return nil, reason
 	}
 	if m.Store.IsSessionRevokedCached(c.Request.Context(), vt.SessionID) {
-		httpx.SendAuthorizationFailure(c, "token_revoked")
-		return "", "", false
+		return nil, "token_revoked"
 	}
 	var revokedAt sql.NullInt64
 	var expiresAt int64
@@ -69,19 +67,26 @@ func (m *Middleware) verifyActiveUserSession(c *gin.Context, scope string) (user
 		`SELECT s.revoked_at, s.expires_at, u.status
 		 FROM auth_sessions s
 		 JOIN users u ON u.user_id = s.user_id
-		 WHERE s.session_id = ? AND s.user_id = ?`,
-		vt.SessionID, vt.Subject,
+		 WHERE s.session_id = ? AND s.user_id = ? AND s.oidc_issuer = ?`,
+		vt.SessionID, vt.Subject, m.Verifier.issuer,
 	).Scan(&revokedAt, &expiresAt, &status)
 	if err != nil || revokedAt.Valid || expiresAt <= time.Now().Unix() {
-		httpx.SendAuthorizationFailure(c, "token_revoked")
-		return "", "", false
+		return nil, "token_revoked"
 	}
-	if status == "banned" {
-		httpx.SendDetailError(c, http.StatusForbidden, "account_banned")
-		return "", "", false
+	if status == "banned" || status == "deleted" {
+		return nil, "account_" + status
 	}
-	if status == "deleted" {
-		httpx.SendDetailError(c, http.StatusForbidden, "account_deleted")
+	return vt, ""
+}
+
+func (m *Middleware) verifyActiveUserSession(c *gin.Context, scope string) (userID, sessionID string, ok bool) {
+	vt, reason := m.userSession(c, scope)
+	if reason != "" {
+		if reason == "account_banned" || reason == "account_deleted" {
+			httpx.SendDetailError(c, http.StatusForbidden, reason)
+		} else {
+			httpx.SendAuthorizationFailure(c, reason)
+		}
 		return "", "", false
 	}
 	return vt.Subject, vt.SessionID, true
@@ -148,8 +153,7 @@ func (m *Middleware) OptionalUser(scope string) gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		vt, reason := m.Verifier.Verify(authHeader, scope, id.User)
-		if reason == "" && !m.Store.IsSessionRevokedCached(c.Request.Context(), vt.SessionID) {
+		if vt, reason := m.userSession(c, scope); reason == "" {
 			c.Set(CtxUserID, vt.Subject)
 			c.Set(CtxSessionID, vt.SessionID)
 			if m.RBAC != nil {

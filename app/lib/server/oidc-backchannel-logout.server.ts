@@ -7,7 +7,7 @@ import {
   type CryptoKey,
   type KeyObject,
 } from "jose";
-import { getMtfOidcConfig } from "./auth.server";
+import { getMtfOidcConfig } from "./mtf-auth.server";
 
 export const BACKCHANNEL_LOGOUT_EVENT_URI =
   "http://schemas.openid.net/event/backchannel-logout";
@@ -104,7 +104,7 @@ async function resolveRemoteJwks(
   expectedIssuer: string,
   explicitJwksUri?: string,
 ): Promise<JWTVerifyGetKey> {
-  let jwksUri = explicitJwksUri?.trim() || process.env.MTF_AUTH_JWKS_URI?.trim() || "";
+  let jwksUri = explicitJwksUri?.trim() || "";
 
   if (!jwksUri) {
     const now = Date.now();

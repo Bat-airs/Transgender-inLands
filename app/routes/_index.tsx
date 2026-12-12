@@ -124,7 +124,7 @@ export default function HomePage() {
                   使用 MTF 账号登录加入群岛
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  认证与账号基础资料统一由 auth.mtf.mom 托管，支持 GitHub 与 Google 快捷登录。登录后可查看简介、联系彼此并完善岛内资料。
+                  登录和账号资料由 MTF Auth 统一管理。登录后可查看简介、联系彼此并完善岛内资料。
                 </Typography>
               </Box>
               <Button component={Link} to="/login" variant="contained" sx={{ flexShrink: 0 }}>

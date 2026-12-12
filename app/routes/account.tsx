@@ -26,6 +26,7 @@ import SyncRoundedIcon from "@mui/icons-material/SyncRounded";
 import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import DevicesOutlinedIcon from "@mui/icons-material/DevicesOutlined";
 import { getServerSession } from "~/lib/server/auth.server";
+import { MTF_AUTH_ISSUER } from "~/lib/server/mtf-auth.server";
 import { backendServerGet } from "~/lib/server/inlands-gateway.server";
 import {
   ApiClientError,
@@ -49,7 +50,6 @@ interface SessionItem {
 
 interface MeProfileData {
   user_id: string;
-  auth_source: string;
   idp_profile: {
     name: string | null;
     displayName: string | null;
@@ -131,17 +131,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ).catch(() => ({ sessions: [] })),
   ]);
 
-  const issuer =
-    process.env.MTF_AUTH_ISSUER?.trim().replace(/\/+$/, "") ||
-    "https://auth.mtf.mom/realms/prod";
-
   return {
     me,
     cities: cfg.cities ?? [],
     genders: cfg.genders ?? {},
     intents: cfg.intents ?? {},
     sessions: sessRes.sessions ?? [],
-    idpAccountUrl: `${issuer}/account`,
+    idpAccountUrl: `${MTF_AUTH_ISSUER}/account`,
   };
 }
 
@@ -337,7 +333,6 @@ interface IdpProfileSectionProps {
   profileVersion: number;
   userRoles: string[];
   canWriteProfile: boolean;
-  authSource: string;
   idpAccountUrl: string;
   onRevalidate: () => void;
 }
@@ -348,7 +343,6 @@ const IdpProfileSection = memo(function IdpProfileSection({
   profileVersion,
   userRoles,
   canWriteProfile,
-  authSource,
   idpAccountUrl,
   onRevalidate,
 }: IdpProfileSectionProps) {
@@ -428,7 +422,6 @@ const IdpProfileSection = memo(function IdpProfileSection({
     }
   }, [enqueueSnackbar, saveAvatar]);
 
-  // MTF Auth (OIDC) 账号仍保留从 IDP 同步资料的能力；本地邮箱账号没有 IDP 凭据，不展示。
   const [syncingIdp, setSyncingIdp] = useState(false);
   const handleSyncIdp = useCallback(async () => {
     setSyncingIdp(true);
@@ -503,11 +496,9 @@ const IdpProfileSection = memo(function IdpProfileSection({
           <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
             用户标识：{me.user_id} · 鱼板币：{me.coin_balance}
           </Typography>
-          {authSource === "idp" && (
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-              从 MTF Auth 同步或重新登录时，头像与昵称会以 MTF Auth 的资料为准。
-            </Typography>
-          )}
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+            从 MTF Auth 同步或重新登录时，头像与昵称会以 MTF Auth 的资料为准。
+          </Typography>
         </Box>
         <Stack
           direction={{ xs: "row", sm: "column" }}
@@ -534,29 +525,25 @@ const IdpProfileSection = memo(function IdpProfileSection({
           >
             移除头像
           </Button>
-          {authSource === "idp" && (
-            <>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<SyncRoundedIcon />}
-                disabled={syncingIdp}
-                onClick={handleSyncIdp}
-              >
-                {syncingIdp ? "同步中..." : "从 IDP 同步"}
-              </Button>
-              <Button
-                variant="outlined"
-                size="small"
-                href={idpAccountUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                endIcon={<OpenInNewRoundedIcon />}
-              >
-                MTF Auth 修改
-              </Button>
-            </>
-          )}
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<SyncRoundedIcon />}
+            disabled={syncingIdp}
+            onClick={handleSyncIdp}
+          >
+            {syncingIdp ? "同步中..." : "从 MTF Auth 同步"}
+          </Button>
+          <Button
+            variant="outlined"
+            size="small"
+            href={idpAccountUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            endIcon={<OpenInNewRoundedIcon />}
+          >
+            MTF Auth 修改
+          </Button>
           <input
             ref={fileRef}
             type="file"
@@ -1086,7 +1073,7 @@ const SecuritySection = memo(function SecuritySection({
         }
       >
         <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.65 }}>
-          此操作将清空你在 MTF群岛 的资料并撤销所有本站会话（登录邮箱不受影响）。确定继续吗？
+          此操作将清空你在 MTF群岛 的资料并撤销所有本站会话（不影响 MTF Auth 账号）。确定继续吗？
         </Typography>
       </AdaptiveDialog>
     </Box>
@@ -1141,9 +1128,7 @@ export default function AccountPage() {
           我的资料与账号安全
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          {me.auth_source === "idp"
-            ? "头像可在下方上传、更换或移除；你也可以从 MTF Auth 同步资料或前往 MTF Auth 修改。昵称、用户名与邮箱由账号系统管理。"
-            : "头像由本站托管，可在下方直接上传、更换或移除；昵称、用户名与邮箱由账号系统管理，如需修改请联系管理员。"}
+          你可以在这里更换头像。昵称、用户名与邮箱由 MTF Auth 管理。
         </Typography>
       </Box>
 
@@ -1154,7 +1139,6 @@ export default function AccountPage() {
         profileVersion={profileVersion}
         userRoles={userRoles}
         canWriteProfile={canWriteProfile}
-        authSource={me.auth_source}
         idpAccountUrl={idpAccountUrl}
         onRevalidate={triggerRevalidate}
       />

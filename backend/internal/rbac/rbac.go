@@ -669,45 +669,6 @@ func (s *Service) EnsureInitialRoles(ctx context.Context, userID string, hasOidc
 	return nil
 }
 
-// EnsureBootstrapAdmin 在库内尚无任何 rootadmin 时，把首次以 BOOTSTRAP_ADMIN_EMAIL 注册的用户
-// 直接提升为 rootadmin + member（跳过准入门禁），保证新部署立刻有人能进管理后台。
-// 已有 rootadmin 时为空操作，避免重复提权。
-func (s *Service) EnsureBootstrapAdmin(ctx context.Context, userID string) error {
-	rootCount, err := s.CountRootAdmins(ctx)
-	if err != nil {
-		return err
-	}
-	if rootCount > 0 {
-		return nil
-	}
-	now := time.Now().Unix()
-	if _, err := s.Store.DB.ExecContext(ctx,
-		`INSERT IGNORE INTO rbac_user_roles (user_id, role_code, granted_by, reason, created_at) VALUES (?, ?, 'bootstrap', 'bootstrap_admin', ?)`,
-		userID, RoleRootAdmin, now,
-	); err != nil {
-		return err
-	}
-	if _, err := s.Store.DB.ExecContext(ctx,
-		`INSERT IGNORE INTO rbac_user_roles (user_id, role_code, granted_by, reason, created_at) VALUES (?, ?, 'bootstrap', 'bootstrap_admin_member', ?)`,
-		userID, RoleMember, now,
-	); err != nil {
-		return err
-	}
-	if _, err := s.Store.DB.ExecContext(ctx,
-		`UPDATE users SET is_admin = 1, gate_passed = 1, updated_at = ? WHERE user_id = ?`,
-		now, userID,
-	); err != nil {
-		return err
-	}
-	_, _ = s.Store.DB.ExecContext(ctx,
-		`DELETE FROM rbac_user_roles WHERE user_id = ? AND role_code = ?`,
-		userID, RolePendingGate,
-	)
-	s.InvalidateUser(ctx, userID)
-	s.Store.Audit(ctx, userID, "bootstrap_admin", "email")
-	return nil
-}
-
 func (s *Service) CountRootAdmins(ctx context.Context) (int, error) {
 	var n int
 	err := s.Store.DB.QueryRowContext(ctx,

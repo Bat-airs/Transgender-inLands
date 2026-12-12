@@ -139,10 +139,6 @@ export async function provisionAuthUserSession(
     credentials ? { body: { oidc_credentials: credentials } } : {},
   )) as Record<string, unknown>;
 
-  return parseAuthSession(raw);
-}
-
-function parseAuthSession(raw: Record<string, unknown>): BackendAuthSession {
   const u = (raw?.user ?? {}) as Record<string, unknown>;
   if (
     !isProjectIdentifier(u.user_id, "user") ||
@@ -172,27 +168,6 @@ function parseAuthSession(raw: Record<string, unknown>): BackendAuthSession {
       avatar: optionalString(u.avatar),
     },
   };
-}
-
-/**
- * 邮箱验证码登录：校验码并换取应用会话（不依赖外部 OIDC）。
- * 失败时抛出 BackendAuthError，code 为 code_invalid / code_rate_limited 等。
- */
-export async function consumeEmailCode(
-  email: string,
-  code: string,
-  deviceLabel: string | null,
-): Promise<BackendAuthSession> {
-  const raw = (await postBackend(
-    "auth/email/consume",
-    "auth:email",
-    { email, code, device_label: deviceLabel },
-    {
-      body: { email, code, device_label: deviceLabel },
-      timeoutMs: 10_000,
-    },
-  )) as Record<string, unknown>;
-  return parseAuthSession(raw);
 }
 
 async function profileRequest(

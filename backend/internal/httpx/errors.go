@@ -58,11 +58,6 @@ var businessErrorCatalog = map[string]businessErrorSpec{
 	"already_checked_in":     {Type: "conflict_error", Message: "You have already checked in today."},
 	"condition_not_met":      {Type: "conflict_error", Message: "还没有达成这个任务的条件，继续加油。"},
 	"contact_quota_exceeded": {Type: "rate_limit_error", Message: "Daily contact reveal quota reached."},
-	"email_invalid":          {Type: "invalid_request_error", Message: "请输入有效的邮箱地址。", Param: "email"},
-	"code_invalid":           {Type: "invalid_request_error", Message: "验证码不正确或已过期。", Param: "code"},
-	"code_expired":           {Type: "invalid_request_error", Message: "验证码已过期，请重新获取。", Param: "code"},
-	"code_rate_limited":      {Type: "rate_limit_error", Message: "请求过于频繁，请稍后再试。"},
-	"email_unavailable":      {Type: "api_error", Message: "邮件服务暂时不可用，请稍后再试。"},
 }
 
 func strPtr(s string) *string {

@@ -134,7 +134,6 @@ describe("Dual Error Response Contract", () => {
 describe("Project HS256 JWT & Route Classifier", () => {
   beforeEach(() => {
     process.env.AUTH_SECRET = "test-secret-with-more-than-32-characters-12345";
-    process.env.MTF_AUTH_ISSUER = "https://auth.mtf.mom/realms/prod";
     process.env.APP_URL = "http://127.0.0.1:3000";
   });
 

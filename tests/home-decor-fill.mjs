@@ -1,54 +1,19 @@
 // 主页装饰「铺满图片」端到端验证：上传 → 铺满 300×1200 底层 → 保存 → 公开页生效
+import { mtfSession } from "./mtf-session.mjs";
 import assert from "node:assert/strict";
-import { execSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 const BASE = (process.env.BASE || "http://127.0.0.1:8787").replace(/\/+$/, "");
-const MAILPIT = (process.env.MAILPIT || "http://127.0.0.1:8025").replace(/\/+$/, "");
 const CHROME = process.env.CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const PORT = Number(process.env.FILL_CDP_PORT || 9339);
 const OUT = path.resolve("tests/.shots");
 const SOURCE_IMG = process.env.FILL_SOURCE_IMG || path.join(OUT, "01-profile-light.png");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const cookieHeader = (c) => (c ?? []).map((x) => x.split(";")[0]).join("; ");
 
 let passed = 0;
 async function test(name, fn) { await fn(); passed++; console.log("✓", name); }
-
-async function getCsrf() {
-  const res = await fetch(`${BASE}/api/auth/csrf`);
-  const body = await res.json();
-  return { token: body.csrfToken, cookie: cookieHeader(res.headers.getSetCookie?.() ?? []) };
-}
-async function sendCode(email) {
-  const res = await fetch(`${BASE}/backend-api/auth/email/send-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
-  assert.equal(res.status, 200, "send-code");
-}
-async function waitForCode(email, timeoutMs = 15000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const list = await (await fetch(`${MAILPIT}/api/v1/messages?limit=30`)).json();
-    const hit = (list.messages ?? []).find((m) => (m.To ?? []).some((t) => String(t.Address ?? "").toLowerCase() === email.toLowerCase()));
-    if (hit) {
-      const d = await (await fetch(`${MAILPIT}/api/v1/message/${hit.ID}`)).json();
-      const m = `${d.Subject ?? ""}\n${d.Text ?? ""}`.match(/(?<!\d)(\d{6})(?!\d)/);
-      if (m) return m[1];
-    }
-    await sleep(300);
-  }
-  throw new Error("验证码未到");
-}
-async function signIn(email, code) {
-  const { token, cookie } = await getCsrf();
-  const form = new URLSearchParams({ csrfToken: token, callbackUrl: `${BASE}/account`, email, code });
-  const res = await fetch(`${BASE}/api/auth/callback/credentials`, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie }, body: form.toString() });
-  assert.equal(res.status, 302);
-  const payload = (res.headers.getSetCookie?.() ?? []).find((c) => c.includes("authjs.session-token"));
-  assert.ok(payload, "no session cookie");
-  const [name, ...rest] = payload.split(";")[0].split("=");
-  return { name, value: rest.join("=") };
-}
 
 function makeCdp(ws) {
   let id = 0;
@@ -81,24 +46,8 @@ function makeCdp(ws) {
   };
 }
 
-const email = `fill_${Date.now().toString(36)}@inlands.local`;
-await sendCode(email);
-const code = await waitForCode(email);
-const cookie = await signIn(email, code);
-const session = await (await fetch(`${BASE}/api/auth/session`, { headers: { Cookie: `${cookie.name}=${cookie.value}` } })).json();
-const userId = session.user?.user_id;
-const token = session.accessToken;
-assert.ok(userId && token, "session 缺少 user_id/accessToken");
-
-// 测试账号过准入并清 RBAC 缓存
-const sql = [
-  `UPDATE users SET gate_passed=1 WHERE email='${email}';`,
-  `DELETE FROM rbac_user_roles WHERE user_id=(SELECT user_id FROM users WHERE email='${email}');`,
-  `INSERT INTO rbac_user_roles (user_id, role_code, granted_by, reason, created_at) SELECT user_id,'member','system','fill_test',UNIX_TIMESTAMP() FROM users WHERE email='${email}';`,
-].join("\n");
-execSync(`wsl -d archlinux -- bash -lc "sudo -n docker exec -i transgender-inlands-v1-mysql-1 mysql -uroot -pinlands_root_pass inlands"`, { input: sql });
-execSync(`wsl -d archlinux -- bash -lc "sudo -n docker exec -i transgender-inlands-v1-redis-1 redis-cli FLUSHDB"`, { stdio: "ignore" });
-
+const cookie = await mtfSession(BASE);
+const { token, userId } = cookie;
 const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${path.join(OUT, ".profile-fill")}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--window-size=1400,1000", "about:blank"], { stdio: "ignore" });
 let page = null;
 for (let i = 0; i < 60; i++) {

@@ -14,7 +14,6 @@ import (
 	"github.com/luminet2023/transgender-inlands/backend/internal/config"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
-	"github.com/luminet2023/transgender-inlands/backend/internal/mail"
 	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
@@ -33,8 +32,6 @@ type Handler struct {
 	Store         *store.Store
 	OIDC          *auth.OIDCClient
 	RBAC          *rbac.Service
-	Cfg           *config.Config
-	Mail          *mail.Mailer
 	SessionEvents SessionEventPublisher
 }
 
@@ -112,8 +109,8 @@ func (h *Handler) Callback(c *gin.Context) {
 	oidcSubject, _ := claims["oidc_subject"].(string)
 	oidcIssuer = strings.TrimRight(strings.TrimSpace(oidcIssuer), "/")
 	oidcSubject = strings.TrimSpace(oidcSubject)
-	if oidcIssuer == "" || oidcSubject == "" {
-		httpx.SendAuthError(c, http.StatusBadRequest, "invalid_request", "Missing oidc_issuer or oidc_subject")
+	if oidcIssuer != config.MtfAuthIssuer || oidcSubject == "" {
+		httpx.SendAuthError(c, http.StatusBadRequest, "invalid_request", "Invalid MTF Auth issuer or subject")
 		return
 	}
 	oidcSid := optString(claims["oidc_sid"], 512)
@@ -221,7 +218,7 @@ func (h *Handler) Callback(c *gin.Context) {
 	h.finishAuthSession(c, userID, sessionID, expiresAt, isNew, isAdmin, profileVersion, prof)
 }
 
-// createSessionRow 写入 auth_sessions 并返回 session_id 与过期时间（Callback 与邮箱登录共用）。
+// createSessionRow 写入 auth_sessions 并返回 session_id 与过期时间。
 func (h *Handler) createSessionRow(
 	ctx context.Context,
 	userID, issuer, subject string,
@@ -245,7 +242,7 @@ func (h *Handler) createSessionRow(
 	return sessionID, expiresAt, nil
 }
 
-// finishAuthSession 解析实时 RBAC 快照并按统一契约输出登录结果（Callback 与邮箱登录共用）。
+// finishAuthSession 解析实时 RBAC 快照并按统一契约输出登录结果。
 func (h *Handler) finishAuthSession(
 	c *gin.Context,
 	userID, sessionID string,
@@ -327,7 +324,7 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 		 WHERE s.session_id = ? AND s.user_id = ?`,
 		sessionID, userID,
 	).Scan(&revokedAt, &expiresAt, &lastRefresh, &credsEnc, &issuer, &status, &profileVersion, &isAdmin, &name, &displayName, &email, &avatar)
-	if err != nil || revokedAt.Valid || expiresAt <= now || status == "banned" || status == "deleted" {
+	if err != nil || issuer != config.MtfAuthIssuer || revokedAt.Valid || expiresAt <= now || status == "banned" || status == "deleted" {
 		httpx.SendAuthorizationFailure(c, "token_revoked")
 		return
 	}
@@ -342,12 +339,6 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 	retryAfterMs := int64(0)
 	if lastRefresh > 0 && now-lastRefresh < profileRefreshCooldown {
 		retryAfterMs = (profileRefreshCooldown - (now - lastRefresh)) * 1000
-	}
-
-	if refresh && issuer == "local" {
-		// 邮箱登录没有 IDP 凭据可刷新：降级为只读资料查询，避免 409 userinfo_reauth_required。
-		refresh = false
-		retryAfterMs = 0
 	}
 
 	if refresh {
@@ -493,8 +484,8 @@ func (h *Handler) BackchannelLogout(c *gin.Context) {
 	sid = strings.TrimSpace(sid)
 	logoutJTI = strings.TrimSpace(logoutJTI)
 
-	if issuer == "" || (subject == "" && sid == "") {
-		httpx.SendBusinessError(c, http.StatusBadRequest, "invalid_request_error", "invalid_request", "", "Missing issuer or subject/sid.")
+	if issuer != config.MtfAuthIssuer || (subject == "" && sid == "") {
+		httpx.SendBusinessError(c, http.StatusBadRequest, "invalid_request_error", "invalid_request", "", "Invalid MTF Auth issuer or missing subject/sid.")
 		return
 	}
 

@@ -5,7 +5,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
-	"github.com/luminet2023/transgender-inlands/backend/internal/config"
 	admindomain "github.com/luminet2023/transgender-inlands/backend/internal/domain/admin"
 	authdomain "github.com/luminet2023/transgender-inlands/backend/internal/domain/auth"
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/community"
@@ -13,12 +12,11 @@ import (
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/posts"
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/profiles"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
-	"github.com/luminet2023/transgender-inlands/backend/internal/mail"
 	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
 
-func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCClient, cfg *config.Config, mailer *mail.Mailer) *gin.Engine {
+func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCClient, uploadDir string) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Logger(), gin.Recovery())
 
@@ -26,9 +24,9 @@ func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCCli
 	notiSvc := notifications.NewService(st)
 	chatHub := community.NewChatHub(st)
 	mw := &auth.Middleware{Verifier: verifier, Store: st, RBAC: rbacSvc}
-	authH := &authdomain.Handler{Store: st, OIDC: oidcClient, RBAC: rbacSvc, Cfg: cfg, Mail: mailer, SessionEvents: notiSvc.Hub}
+	authH := &authdomain.Handler{Store: st, OIDC: oidcClient, RBAC: rbacSvc, SessionEvents: notiSvc.Hub}
 	profH := &profiles.Handler{Store: st}
-	postH := &posts.Handler{Store: st, UploadDir: cfg.UploadDir, Notif: notiSvc}
+	postH := &posts.Handler{Store: st, UploadDir: uploadDir, Notif: notiSvc}
 	commH := &community.Handler{Store: st, Hub: chatHub, RBAC: rbacSvc, Notif: notiSvc}
 	notiH := &notifications.Handler{Store: st, Service: notiSvc}
 	adminH := &admindomain.Handler{Store: st, RBAC: rbacSvc, Notif: notiSvc, ChatHub: chatHub}
@@ -61,10 +59,6 @@ func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCCli
 		api.POST("/auth/userinfo/refresh", mw.RequireServiceScope("auth:profile:refresh"), authH.UserInfoRefresh)
 		api.POST("/auth/sessions/revoke", mw.RequireServiceScope("session:revoke"), authH.RevokeServiceSession)
 		api.POST("/auth/oauth2/end_session", mw.RequireServiceScope("auth:oidc:logout"), authH.BackchannelLogout)
-
-		// 本地邮箱验证码登录：发码为公开路由（自身三重限流），校码走 svc scope
-		api.POST("/auth/email/send-code", authH.SendEmailCode)
-		api.POST("/auth/email/consume", mw.RequireServiceScope("auth:email"), authH.ConsumeEmailCode)
 
 		// 用户会话与自身实时权限快照（pending_gate 未过门禁用户可用）
 		api.GET("/auth/permissions", mw.RequirePermission("sessions:read", rbac.PermAuthSessionManage), authH.GetMyPermissions)

@@ -1,10 +1,9 @@
 // 个人主页重做验证：登录 → 上传图片 → 保存含沙盒 HTML 的 Markdown → 公开页 SSR 渲染
 // 用法：node tests/home-redo.mjs
+import { mtfSession } from "./mtf-session.mjs";
 import assert from "node:assert/strict";
 
 const BASE = process.env.BASE || "http://127.0.0.1:8787";
-const MAILPIT = process.env.MAILPIT || "http://127.0.0.1:8025";
-const EMAIL = process.env.HOME_TEST_EMAIL || "admin@inlands.local";
 let passed = 0;
 
 async function test(name, fn) {
@@ -13,94 +12,12 @@ async function test(name, fn) {
   console.log("✓", name);
 }
 
-function cookieHeader(setCookies) {
-  return (setCookies ?? []).map((c) => c.split(";")[0]).join("; ");
-}
-
-async function getCsrf() {
-  const res = await fetch(`${BASE}/api/auth/csrf`);
-  assert.equal(res.status, 200, "csrf status");
-  const cookies = res.headers.getSetCookie?.() ?? [];
-  const body = await res.json();
-  assert.ok(body.csrfToken, "csrf token");
-  return { token: body.csrfToken, cookie: cookieHeader(cookies) };
-}
-
-async function sendCode(email) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await fetch(`${BASE}/backend-api/auth/email/send-code`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-    const body = await res.json();
-    if (res.status === 200) return body;
-    if (res.status === 429) {
-      await new Promise((r) => setTimeout(r, Math.min(65_000, 2_000)));
-      continue;
-    }
-    assert.equal(res.status, 200, `send-code ${res.status} ${JSON.stringify(body)}`);
-  }
-  throw new Error("send-code 被限流，稍后重试");
-}
-
-async function waitForCode(email, sinceMs, timeoutMs = 15_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const listRes = await fetch(`${MAILPIT}/api/v1/messages?limit=30`);
-    const list = await listRes.json();
-    for (const m of list.messages ?? []) {
-      const to = (m.To ?? []).map((t) => String(t.Address ?? "").toLowerCase());
-      if (!to.includes(email.toLowerCase())) continue;
-      if (sinceMs && m.Created && Date.parse(m.Created) < sinceMs - 5_000) continue;
-      const detailRes = await fetch(`${MAILPIT}/api/v1/message/${m.ID}`);
-      const detail = await detailRes.json();
-      const match = `${detail.Subject ?? ""}\n${detail.Text ?? ""}`.match(/(?<!\d)(\d{6})(?!\d)/);
-      if (match) return match[1];
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error(`mailsink 未收到发往 ${email} 的验证码`);
-}
-
-async function signIn(email, code) {
-  const { token, cookie } = await getCsrf();
-  const form = new URLSearchParams({
-    csrfToken: token,
-    callbackUrl: `${BASE}/account`,
-    email,
-    code,
-  });
-  const res = await fetch(`${BASE}/api/auth/callback/credentials`, {
-    method: "POST",
-    redirect: "manual",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Cookie: cookie,
-    },
-    body: form.toString(),
-  });
-  assert.equal(res.status, 302, "signin status");
-  const sessionCookie = cookieHeader(res.headers.getSetCookie?.() ?? []);
-  assert.ok(sessionCookie.includes("authjs.session-token"), "session cookie");
-  return sessionCookie;
-}
-
 const PNG_1X1 = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
 );
 
-const sentAt = Date.now();
-await sendCode(EMAIL);
-const code = await waitForCode(EMAIL, sentAt);
-const cookie = await signIn(EMAIL, code);
-
-const sessionRes = await fetch(`${BASE}/api/auth/session`, { headers: { Cookie: cookie } });
-const session = await sessionRes.json();
-const accessToken = session?.accessToken;
-assert.ok(accessToken, "accessToken");
-
+const { cookie, token: accessToken } = await mtfSession(BASE);
 const authHeaders = { Authorization: `Bearer ${accessToken}` };
 
 const meRes = await fetch(`${BASE}/backend-api/profiles/me`, { headers: authHeaders });
