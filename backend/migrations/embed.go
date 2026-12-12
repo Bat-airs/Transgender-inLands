@@ -23,5 +23,8 @@ var notifications004SQL string
 //go:embed 005_comment_likes.sql
 var commentLikes005SQL string
 
+//go:embed 006_suspensions.sql
+var suspensions006SQL string
+
 // InitSQL 按顺序合并所有幂等 DDL 迁移脚本，供启动时统一执行。
-var InitSQL = init001SQL + "\n;\n" + rbac002SQL + "\n;\n" + likesBookmarks003SQL + "\n;\n" + homeDecor004SQL + "\n;\n" + coinTasks005SQL + "\n;\n" + notifications004SQL + "\n;\n" + commentLikes005SQL
+var InitSQL = init001SQL + "\n;\n" + rbac002SQL + "\n;\n" + likesBookmarks003SQL + "\n;\n" + homeDecor004SQL + "\n;\n" + coinTasks005SQL + "\n;\n" + notifications004SQL + "\n;\n" + commentLikes005SQL + "\n;\n" + suspensions006SQL

@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
   oidc_sid VARCHAR(512) NULL,
   device_label VARCHAR(160) NULL,
   oidc_credentials_enc TEXT NULL,
+  suspension_id VARCHAR(48) NULL,
   last_profile_refresh_at BIGINT NOT NULL DEFAULT 0,
   expires_at BIGINT NOT NULL,
   revoked_at BIGINT NULL,

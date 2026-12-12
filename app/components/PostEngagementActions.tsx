@@ -79,7 +79,7 @@ export function PostEngagementActions({
       setLiked(prevLiked);
       setLikeCount(prevCount);
       enqueueSnackbar(
-        err instanceof ApiClientError ? err.detail || err.message : "操作失败，请稍后重试",
+        err instanceof ApiClientError ? err.message : "操作失败，请稍后重试",
         { variant: "error" },
       );
     } finally {
@@ -117,7 +117,7 @@ export function PostEngagementActions({
       setBookmarked(prevBookmarked);
       setBookmarkCount(prevCount);
       enqueueSnackbar(
-        err instanceof ApiClientError ? err.detail || err.message : "操作失败，请稍后重试",
+        err instanceof ApiClientError ? err.message : "操作失败，请稍后重试",
         { variant: "error" },
       );
     } finally {

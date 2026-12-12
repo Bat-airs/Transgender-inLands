@@ -80,7 +80,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const board = url.searchParams.get("board") ?? "";
   const tag = url.searchParams.get("tag") ?? "";
-  const session = await getServerSession(request).catch(() => null);
+  const session = await getServerSession(request);
 
   const params = new URLSearchParams();
   if (board) params.set("board", board);

@@ -137,9 +137,16 @@ func (h *Handler) Callback(c *gin.Context) {
 	var curName, curDisplay, curEmail, curAvatar sql.NullString
 	isNew := false
 
-	err := h.Store.DB.QueryRowContext(ctx,
+	tx, err := h.Store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	defer tx.Rollback()
+
+	err = tx.QueryRowContext(ctx,
 		`SELECT user_id, status, profile_version, is_admin, name, display_name, email, avatar
-		 FROM users WHERE oidc_issuer = ? AND oidc_subject = ?`,
+		 FROM users WHERE oidc_issuer = ? AND oidc_subject = ? FOR UPDATE`,
 		oidcIssuer, oidcSubject,
 	).Scan(&userID, &status, &profileVersion, &curAdmin, &curName, &curDisplay, &curEmail, &curAvatar)
 
@@ -151,7 +158,7 @@ func (h *Handler) Callback(c *gin.Context) {
 	if err == sql.ErrNoRows {
 		// 检查站点注册开关
 		var regOpen string
-		_ = h.Store.DB.QueryRowContext(ctx, `SELECT v FROM site_config WHERE k = 'registration_open'`).Scan(&regOpen)
+		_ = tx.QueryRowContext(ctx, `SELECT v FROM site_config WHERE k = 'registration_open'`).Scan(&regOpen)
 		if regOpen == "0" {
 			httpx.SendDetailError(c, http.StatusForbidden, "registration_closed")
 			return
@@ -159,7 +166,7 @@ func (h *Handler) Callback(c *gin.Context) {
 		userID = id.MustNew(id.User)
 		profileVersion = 1
 		isNew = true
-		_, err = h.Store.DB.ExecContext(ctx,
+		_, err = tx.ExecContext(ctx,
 			`INSERT INTO users (
 				user_id, oidc_issuer, oidc_subject, name, display_name, email, avatar,
 				profile_version, is_admin, status, bio, intent_json, contacts_json, home_md,
@@ -172,17 +179,28 @@ func (h *Handler) Callback(c *gin.Context) {
 			httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 			return
 		}
-		_, _ = h.Store.DB.ExecContext(ctx,
+		_, err = tx.ExecContext(ctx,
 			`INSERT INTO coin_txns (txn_id, user_id, delta, balance_after, reason, created_at) VALUES (?, ?, 10, 10, 'signup_bonus', ?)`,
 			id.MustNew(id.Txn), userID, now,
 		)
-		h.Store.Audit(ctx, userID, "register", "mtf")
 	} else if err != nil {
 		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 		return
 	} else {
 		if status == "banned" {
-			httpx.SendDetailError(c, http.StatusForbidden, "account_banned")
+			var suspensionID, appealStatus string
+			err = tx.QueryRowContext(ctx, `SELECT suspension_id, appeal_status FROM account_suspensions WHERE active_user_id = ?`, userID).Scan(&suspensionID, &appealStatus)
+			if err != nil {
+				httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+				return
+			}
+			sid, expires, err := createSessionRow(ctx, tx, userID, oidcIssuer, oidcSubject, oidcSid, deviceLabel, sql.NullString{}, &suspensionID)
+			if err != nil || tx.Commit() != nil {
+				httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+				return
+			}
+			httpx.NoStore(c)
+			c.JSON(http.StatusOK, gin.H{"user": gin.H{"user_id": userID}, "session_id": sid, "expires_at": expires, "appeal_status": appealStatus})
 			return
 		}
 		if status == "deleted" {
@@ -195,23 +213,30 @@ func (h *Handler) Callback(c *gin.Context) {
 			!strEqPtr(nullStrPtr(curAvatar), prof.Avatar)
 		if changed {
 			profileVersion++
-			_, _ = h.Store.DB.ExecContext(ctx,
+			_, err = tx.ExecContext(ctx,
 				`UPDATE users SET name = ?, display_name = ?, email = ?, avatar = ?, is_admin = ?, profile_version = ?, last_active_at = ?, updated_at = ? WHERE user_id = ?`,
 				prof.Name, prof.DisplayName, prof.Email, prof.Avatar, isAdmin, profileVersion, now, now, userID,
 			)
 		} else if isAdmin != curAdmin {
-			_, _ = h.Store.DB.ExecContext(ctx, `UPDATE users SET is_admin = ?, last_active_at = ?, updated_at = ? WHERE user_id = ?`, isAdmin, now, now, userID)
+			_, err = tx.ExecContext(ctx, `UPDATE users SET is_admin = ?, last_active_at = ?, updated_at = ? WHERE user_id = ?`, isAdmin, now, now, userID)
 		} else {
-			_, _ = h.Store.DB.ExecContext(ctx, `UPDATE users SET last_active_at = ? WHERE user_id = ?`, now, userID)
+			_, err = tx.ExecContext(ctx, `UPDATE users SET last_active_at = ? WHERE user_id = ?`, now, userID)
 		}
 	}
 
-	sessionID, expiresAt, err := h.createSessionRow(ctx, userID, oidcIssuer, oidcSubject, oidcSid, deviceLabel, encCreds)
 	if err != nil {
+		httpx.SendDetailError(c, 500, "internal_error")
+		return
+	}
+	sessionID, expiresAt, err := createSessionRow(ctx, tx, userID, oidcIssuer, oidcSubject, oidcSid, deviceLabel, encCreds, nil)
+	if err != nil || tx.Commit() != nil {
 		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 		return
 	}
 
+	if isNew {
+		h.Store.Audit(ctx, userID, "register", "mtf")
+	}
 	if h.RBAC != nil {
 		_ = h.RBAC.EnsureInitialRoles(ctx, userID, hasAdminClaim, claimAdmin)
 	}
@@ -219,22 +244,22 @@ func (h *Handler) Callback(c *gin.Context) {
 }
 
 // createSessionRow 写入 auth_sessions 并返回 session_id 与过期时间。
-func (h *Handler) createSessionRow(
-	ctx context.Context,
+func createSessionRow(
+	ctx context.Context, tx *sql.Tx,
 	userID, issuer, subject string,
 	sid, deviceLabel *string,
-	encCreds sql.NullString,
+	encCreds sql.NullString, suspensionID *string,
 ) (string, int64, error) {
 	now := time.Now().Unix()
 	sessionID := id.MustNew(id.Sess)
 	expiresAt := now + sessionMaxAgeSeconds
-	_, err := h.Store.DB.ExecContext(ctx,
+	_, err := tx.ExecContext(ctx,
 		`INSERT INTO auth_sessions (
 			session_id, user_id, oidc_issuer, oidc_subject, oidc_sid, device_label,
-			oidc_credentials_enc, expires_at, created_at, last_seen_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			oidc_credentials_enc, expires_at, created_at, last_seen_at, suspension_id
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		sessionID, userID, issuer, subject, sid, deviceLabel,
-		encCreds, expiresAt, now, now,
+		encCreds, expiresAt, now, now, suspensionID,
 	)
 	if err != nil {
 		return "", 0, err
@@ -310,22 +335,34 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 
 	var revokedAt sql.NullInt64
 	var expiresAt, lastRefresh int64
-	var credsEnc sql.NullString
+	var credsEnc, suspensionID, appealStatus sql.NullString
 	var status, issuer string
 	var profileVersion int
 	var isAdmin bool
 	var name, displayName, email, avatar sql.NullString
 
 	err := h.Store.DB.QueryRowContext(ctx,
-		`SELECT s.revoked_at, s.expires_at, s.last_profile_refresh_at, s.oidc_credentials_enc, s.oidc_issuer,
+		`SELECT s.revoked_at, s.expires_at, s.last_profile_refresh_at, s.oidc_credentials_enc, s.oidc_issuer, s.suspension_id, a.appeal_status,
 		        u.status, u.profile_version, u.is_admin, u.name, u.display_name, u.email, u.avatar
 		 FROM auth_sessions s
 		 JOIN users u ON u.user_id = s.user_id
+		 LEFT JOIN account_suspensions a ON a.suspension_id = s.suspension_id AND a.active_user_id = u.user_id
 		 WHERE s.session_id = ? AND s.user_id = ?`,
 		sessionID, userID,
-	).Scan(&revokedAt, &expiresAt, &lastRefresh, &credsEnc, &issuer, &status, &profileVersion, &isAdmin, &name, &displayName, &email, &avatar)
-	if err != nil || issuer != config.MtfAuthIssuer || revokedAt.Valid || expiresAt <= now || status == "banned" || status == "deleted" {
+	).Scan(&revokedAt, &expiresAt, &lastRefresh, &credsEnc, &issuer, &suspensionID, &appealStatus, &status, &profileVersion, &isAdmin, &name, &displayName, &email, &avatar)
+	if err != nil || issuer != config.MtfAuthIssuer || revokedAt.Valid || expiresAt <= now || status == "deleted" ||
+		(status == "banned") != suspensionID.Valid || suspensionID.Valid != appealStatus.Valid {
 		httpx.SendAuthorizationFailure(c, "token_revoked")
+		return
+	}
+
+	if suspensionID.Valid {
+		if refresh {
+			httpx.SendDetailError(c, http.StatusForbidden, "account_banned")
+			return
+		}
+		httpx.NoStore(c)
+		c.JSON(http.StatusOK, gin.H{"user_id": userID, "session_id": sessionID, "appeal_status": appealStatus.String})
 		return
 	}
 
@@ -393,18 +430,18 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 		}
 		if newEnc, err := h.OIDC.EncryptCredentials(freshCreds); err == nil && newEnc != "" {
 			_, _ = h.Store.DB.ExecContext(ctx,
-				`UPDATE auth_sessions SET oidc_credentials_enc = ?, last_profile_refresh_at = ?, last_seen_at = ? WHERE session_id = ?`,
+				`UPDATE auth_sessions SET oidc_credentials_enc = ?, last_profile_refresh_at = ?, last_seen_at = ? WHERE session_id = ? AND revoked_at IS NULL`,
 				newEnc, now, now, sessionID,
 			)
 		} else {
 			_, _ = h.Store.DB.ExecContext(ctx,
-				`UPDATE auth_sessions SET last_profile_refresh_at = ?, last_seen_at = ? WHERE session_id = ?`,
+				`UPDATE auth_sessions SET last_profile_refresh_at = ?, last_seen_at = ? WHERE session_id = ? AND revoked_at IS NULL`,
 				now, now, sessionID,
 			)
 		}
 		retryAfterMs = profileRefreshCooldown * 1000
 	} else {
-		_, _ = h.Store.DB.ExecContext(ctx, `UPDATE auth_sessions SET last_seen_at = ? WHERE session_id = ?`, now, sessionID)
+		_, _ = h.Store.DB.ExecContext(ctx, `UPDATE auth_sessions SET last_seen_at = ? WHERE session_id = ? AND revoked_at IS NULL`, now, sessionID)
 	}
 
 	var snap *rbac.Snapshot

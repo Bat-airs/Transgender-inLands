@@ -1,6 +1,7 @@
 export type ProjectIdentifierPrefix =
   | "user"
   | "sess"
+  | "susp"
   | "svc"
   | "jti"
   | "rt"

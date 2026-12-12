@@ -25,8 +25,8 @@ type Store struct {
 	Redis       *redis.Client
 	RedisPrefix string
 
-	bclMu    sync.Mutex
-	bclJTIs  map[string]int64
+	bclMu   sync.Mutex
+	bclJTIs map[string]int64
 }
 
 func Open(ctx context.Context, mysqlDSN, redisURL, redisPrefix, migrationSQL string) (*Store, error) {
@@ -70,6 +70,14 @@ func Open(ctx context.Context, mysqlDSN, redisURL, redisPrefix, migrationSQL str
 	if err := s.migrate(ctx, migrationSQL); err != nil {
 		return nil, err
 	}
+	if err := s.ensureColumn(ctx, "auth_sessions", "suspension_id", "ALTER TABLE auth_sessions ADD COLUMN suspension_id VARCHAR(48) NULL"); err != nil {
+		return nil, err
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE auth_sessions s JOIN users u ON u.user_id = s.user_id
+		SET s.revoked_at = UNIX_TIMESTAMP(), s.oidc_credentials_enc = NULL
+		WHERE u.status = 'banned' AND s.revoked_at IS NULL AND s.suspension_id IS NULL`); err != nil {
+		return nil, fmt.Errorf("revoke pre-suspension sessions: %w", err)
+	}
 	if err := s.ensureUsersUpgrade(ctx); err != nil {
 		return nil, err
 	}
@@ -97,7 +105,10 @@ func (s *Store) ensureColumn(ctx context.Context, table, col, ddl string) error 
 		`SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
 		table, col,
 	).Scan(&n)
-	if err == nil && n == 0 {
+	if err != nil {
+		return fmt.Errorf("check %s.%s: %w", table, col, err)
+	}
+	if n == 0 {
 		if _, err := s.DB.ExecContext(ctx, ddl); err != nil {
 			return fmt.Errorf("upgrade %s.%s failed: %w", table, col, err)
 		}
@@ -159,7 +170,7 @@ func (s *Store) ensureCoinTasksUpgrade(ctx context.Context) error {
 	return nil
 }
 
-func (s *Store) ensurePostsUpgrade(ctx context.Context) error {	// 对已存在的旧库做幂等升级，确保 posts 支持草稿、Tag、图片和评论计数
+func (s *Store) ensurePostsUpgrade(ctx context.Context) error { // 对已存在的旧库做幂等升级，确保 posts 支持草稿、Tag、图片和评论计数
 	_, _ = s.DB.ExecContext(ctx, `ALTER TABLE posts MODIFY COLUMN status ENUM('draft','active','hidden','deleted') NOT NULL DEFAULT 'active'`)
 	_, _ = s.DB.ExecContext(ctx, `ALTER TABLE posts MODIFY COLUMN body MEDIUMTEXT NOT NULL`)
 	cols := []struct {
@@ -402,6 +413,14 @@ func (s *Store) seedDefaults(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// 长连接在转发事件和发送心跳前检查数据库，避免错过撤销广播后继续接收消息。
+func (s *Store) StreamSessionActive(ctx context.Context, sessionID string) bool {
+	var active bool
+	err := s.DB.QueryRowContext(ctx, `SELECT revoked_at IS NULL AND expires_at > UNIX_TIMESTAMP()
+        FROM auth_sessions WHERE session_id = ?`, sessionID).Scan(&active)
+	return err == nil && active
 }
 
 func (s *Store) SessionRevokedKey(sessionID string) string {

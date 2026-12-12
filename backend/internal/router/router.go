@@ -61,6 +61,7 @@ func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCCli
 		api.POST("/auth/oauth2/end_session", mw.RequireServiceScope("auth:oidc:logout"), authH.BackchannelLogout)
 
 		// 用户会话与自身实时权限快照（pending_gate 未过门禁用户可用）
+		api.POST("/suspension/appeal", mw.RequireUserScope("appeals:write"), authH.SubmitAppeal)
 		api.GET("/auth/permissions", mw.RequirePermission("sessions:read", rbac.PermAuthSessionManage), authH.GetMyPermissions)
 		api.GET("/auth/sessions", mw.RequirePermission("sessions:read", rbac.PermAuthSessionManage), authH.ListSessions)
 		api.DELETE("/auth/sessions", mw.RequirePermission("sessions:write", rbac.PermAuthSessionManage), authH.RevokeOtherSessions)

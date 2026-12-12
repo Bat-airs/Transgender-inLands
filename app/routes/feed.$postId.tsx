@@ -65,7 +65,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!isProjectIdentifier(postId, "post")) {
     throw new Response("Not Found", { status: 404 });
   }
-  const session = await getServerSession(request).catch(() => null);
+  const session = await getServerSession(request);
 
   let post: PostDetailResponse;
   try {

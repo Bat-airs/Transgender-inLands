@@ -47,6 +47,10 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
     return { scope: null, path: "memorials" };
   }
 
+  if (parts.length === 2 && parts[0] === "suspension" && parts[1] === "appeal" && method === "POST") {
+    return { scope: "appeals:write", path: "suspension/appeal" };
+  }
+
   // 会话与自身实时权限查询
   if (parts.length === 2 && parts[0] === "auth" && parts[1] === "permissions" && method === "GET") {
     return { scope: "sessions:read", path: "auth/permissions" };

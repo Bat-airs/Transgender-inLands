@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { Auth } from "@auth/core";
+import { encode } from "@auth/core/jwt";
+import { createProjectIdentifier, verifyProjectApiAccessTokenDetailed } from "~/lib/server/project-api-token.server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildAuthConfig, handleAuthRequest } from "~/lib/server/auth.server";
+import { buildAuthConfig, getServerSession, handleAuthRequest, readAppSession } from "~/lib/server/auth.server";
 import { MTF_AUTH_ISSUER } from "~/lib/server/mtf-auth.server";
 import { classifyBackendRoute } from "~/routes/backend-api.$";
 
@@ -42,6 +44,39 @@ describe("MTF Auth only", () => {
     for (const path of ["auth/email/send-code", "auth/email/consume", "native/email/login"]) {
       expect(classifyBackendRoute(path.split("/"), "POST")).toBeNull();
     }
+  });
+
+  it.each(["eligible", "pending", "rejected"])("restricts %s sessions to the suspension page", async (status) => {
+    const sub = createProjectIdentifier("user");
+    const sid = createProjectIdentifier("sess");
+    const salt = "authjs.session-token";
+    const value = await encode({
+      secret: process.env.AUTH_SECRET!,
+      salt,
+      token: { sub, session_id: sid, is_admin: true, roles: ["admin"] },
+    });
+    vi.stubGlobal("fetch", async () => Response.json({
+      user_id: sub, session_id: sid, appeal_status: status,
+    }));
+    const request = new Request("http://localhost:8787/account", {
+      headers: { Cookie: `${salt}=${value}` },
+    });
+    const session = await readAppSession(request);
+    expect(session?.appeal_status).toBe(status);
+    expect(session?.is_admin).toBeUndefined();
+    expect(session?.roles).toEqual([]);
+    const bearer = `Bearer ${session?.accessToken}`;
+    const route = classifyBackendRoute(["suspension", "appeal"], "POST");
+    expect(route?.scope).toBe("appeals:write");
+    expect(classifyBackendRoute(["suspension", "appeal"], "GET")).toBeNull();
+    expect((await verifyProjectApiAccessTokenDetailed(bearer, "appeals:write")).ok).toBe(true);
+    for (const scope of ["profiles:read", "tickets:write", "admin:write"]) {
+      expect((await verifyProjectApiAccessTokenDetailed(bearer, scope)).ok).toBe(false);
+    }
+    const location = await getServerSession(request).then(
+      () => null, (res: Response) => res.headers.get("Location"),
+    );
+    expect(location).toBe("/suspended");
   });
 
   it.each([

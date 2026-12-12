@@ -52,6 +52,8 @@ var businessErrorCatalog = map[string]businessErrorSpec{
 	"gate_required":          {Type: "permission_error", Message: "请先完成准入答题以解锁此功能。"},
 	"invalid_profile":        {Type: "invalid_request_error", Message: "The profile contains invalid fields."},
 	"banned_content":         {Type: "invalid_request_error", Message: "The submitted content violates community safety guidelines."},
+	"suspension_changed":     {Type: "conflict_error", Message: "暂停或申诉状态已变更，请刷新后查看。"},
+	"appeal_closed":          {Type: "conflict_error", Message: "本次暂停已提交过申诉，不能重复提交。"},
 	"already_exists":         {Type: "conflict_error", Message: "The requested resource already exists."},
 	"rate_limited":           {Type: "rate_limit_error", Message: "Too many requests. Please try again later."},
 	"insufficient_coins":     {Type: "invalid_request_error", Message: "Insufficient coin balance for this action."},

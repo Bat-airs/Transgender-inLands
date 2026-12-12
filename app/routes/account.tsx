@@ -426,30 +426,22 @@ const IdpProfileSection = memo(function IdpProfileSection({
   const handleSyncIdp = useCallback(async () => {
     setSyncingIdp(true);
     try {
-      const res = await fetch("/backend-api/auth/userinfo/refresh", {
+      // 此路由使用同源 Auth.js 会话，不附加项目 API 令牌。
+      const json = await backendRequest<{ profile_version: number }>("auth/userinfo/refresh", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: "{}",
-        credentials: "same-origin",
+        body: {},
+        authenticated: false,
       });
-      const json = (await res.json().catch(() => ({}))) as {
-        error?: { message?: string };
-        profile_version?: number;
-      };
-      if (!res.ok) {
-        enqueueSnackbar(json.error?.message ?? "同步 MTF Auth 资料失败，请稍后重试", {
-          variant: "warning",
-        });
-        return;
-      }
       await refreshAppSession();
       enqueueSnackbar(
         `已从 MTF Auth 同步最新资料（v${json.profile_version ?? me.idp_profile.profile_version}）`,
         { variant: "success" },
       );
       onRevalidate();
-    } catch {
-      enqueueSnackbar("同步请求失败", { variant: "error" });
+    } catch (err) {
+      enqueueSnackbar(err instanceof ApiClientError ? err.message : "同步请求失败，请稍后重试。", {
+        variant: "warning",
+      });
     } finally {
       setSyncingIdp(false);
     }

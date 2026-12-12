@@ -1,3 +1,4 @@
+import { redirect } from "react-router";
 import { Auth, type AuthConfig } from "@auth/core";
 import { decodeJwt } from "jose";
 import { getMtfOidcConfig } from "./mtf-auth.server";
@@ -7,6 +8,8 @@ import {
   userScopesForRole,
 } from "./project-api-token.server";
 import {
+  type AppealStatus,
+  parseAppealStatus,
   BackendAuthError,
   provisionAuthUserSession,
   readBackendUserInfo,
@@ -22,6 +25,7 @@ export interface AppSessionUser {
 }
 
 export interface AppSession {
+  appeal_status?: AppealStatus;
   user: AppSessionUser;
   expires: string;
   session_id: string;
@@ -243,6 +247,14 @@ export function buildAuthConfig(options?: {
             claimIsAdmin,
           );
 
+          if (backendSession.appealStatus) {
+            return {
+              sub: backendSession.userId,
+              session_id: backendSession.sessionId,
+              session_valid: true,
+              appeal_status: backendSession.appealStatus,
+            };
+          }
           token.sub = backendSession.userId;
           token.session_id = backendSession.sessionId;
           token.session_valid = true;
@@ -272,6 +284,7 @@ export function buildAuthConfig(options?: {
 
         try {
           const status = await readBackendUserInfo(sub, sessionId);
+          token.appeal_status = status.appeal_status;
           (token as Record<string, unknown>).is_admin = status.is_admin;
           (token as Record<string, unknown>).gate_passed = status.gate_passed;
           (token as Record<string, unknown>).roles = status.roles;
@@ -301,6 +314,17 @@ export function buildAuthConfig(options?: {
           isProjectIdentifier(t.sub, "user") &&
           isProjectIdentifier(t.session_id, "sess")
         ) {
+          const appealStatus = parseAppealStatus(t.appeal_status);
+          if (appealStatus) {
+            return {
+              user: { user_id: t.sub, name: null, email: null, displayName: null, avatar: null },
+              expires: session.expires,
+              session_id: t.session_id,
+              appeal_status: appealStatus,
+              profile_version: 0,
+              accessToken: await issueProjectApiAccessToken(t.sub, t.session_id, "appeals:write"),
+            };
+          }
           const isAdmin = t.is_admin === true;
           const gatePassed = t.gate_passed === true || isAdmin;
           const roles = Array.isArray(t.roles)
@@ -402,7 +426,7 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
   return Auth(request, buildAuthConfig({ deviceLabel }));
 }
 
-export async function getServerSession(
+export async function readAppSession(
   request: Request,
 ): Promise<AppSession | null> {
   const origin =
@@ -440,6 +464,7 @@ export async function getServerSession(
       displayName: typeof u.displayName === "string" ? u.displayName : null,
       avatar: typeof u.avatar === "string" ? u.avatar : null,
     },
+    appeal_status: parseAppealStatus(data.appeal_status),
     expires: String(data.expires ?? ""),
     session_id: data.session_id,
     profile_version:
@@ -454,4 +479,10 @@ export async function getServerSession(
       : [],
     accessToken: data.accessToken,
   };
+}
+
+export async function getServerSession(request: Request): Promise<AppSession | null> {
+  const session = await readAppSession(request);
+  if (session?.appeal_status) throw redirect("/suspended");
+  return session;
 }

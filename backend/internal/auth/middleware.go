@@ -63,18 +63,25 @@ func (m *Middleware) userSession(c *gin.Context, scope string) (*VerifiedToken, 
 	var revokedAt sql.NullInt64
 	var expiresAt int64
 	var status string
+	var suspended bool
 	err := m.Store.DB.QueryRowContext(c.Request.Context(),
-		`SELECT s.revoked_at, s.expires_at, u.status
+		`SELECT s.revoked_at, s.expires_at, u.status, s.suspension_id IS NOT NULL
 		 FROM auth_sessions s
 		 JOIN users u ON u.user_id = s.user_id
 		 WHERE s.session_id = ? AND s.user_id = ? AND s.oidc_issuer = ?`,
 		vt.SessionID, vt.Subject, m.Verifier.issuer,
-	).Scan(&revokedAt, &expiresAt, &status)
+	).Scan(&revokedAt, &expiresAt, &status, &suspended)
 	if err != nil || revokedAt.Valid || expiresAt <= time.Now().Unix() {
 		return nil, "token_revoked"
 	}
+	if suspended && status == "banned" && scope == "appeals:write" {
+		return vt, ""
+	}
 	if status == "banned" || status == "deleted" {
 		return nil, "account_" + status
+	}
+	if suspended || scope == "appeals:write" {
+		return nil, "token_revoked"
 	}
 	return vt, ""
 }
@@ -98,7 +105,7 @@ func (m *Middleware) RequireUserScope(scope string) gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		if m.RBAC != nil {
+		if scope != "appeals:write" && m.RBAC != nil {
 			if snap, err := m.RBAC.ResolveUser(c.Request.Context(), uid); err == nil {
 				c.Set(CtxAuthz, snap)
 			}

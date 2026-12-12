@@ -28,7 +28,7 @@ interface AdminOverviewData {
 const LazyAdminWorkspace = lazy(() => import("~/components/admin/ProtectedAdminWorkspace"));
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const session = await getServerSession(request).catch(() => null);
+  const session = await getServerSession(request);
   if (!session || session.is_admin !== true) {
     throw new Response("Not Found", {
       status: 404,

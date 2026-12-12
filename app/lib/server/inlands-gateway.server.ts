@@ -1,4 +1,5 @@
 import { backendApiBase } from "./auth-backend.server";
+import { parseApiError } from "~/lib/api-error";
 
 export async function backendServerGet<T>(
   path: string,
@@ -16,7 +17,11 @@ export async function backendServerGet<T>(
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) {
-    throw new Error(`backend GET /backend-api/${clean} failed (${res.status})`);
+    const { message } = await parseApiError(res);
+    throw new Response(message, {
+      status: res.status,
+      headers: { "Cache-Control": "private, no-store" },
+    });
   }
   return (await res.json()) as T;
 }

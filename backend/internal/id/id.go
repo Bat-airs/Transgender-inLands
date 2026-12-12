@@ -20,6 +20,7 @@ type Prefix string
 const (
 	User Prefix = "user"
 	Sess Prefix = "sess"
+	Susp Prefix = "susp"
 	Svc  Prefix = "svc"
 	Jti  Prefix = "jti"
 	Rt   Prefix = "rt"
@@ -50,7 +51,7 @@ const (
 )
 
 var registeredPrefixes = map[Prefix]struct{}{
-	User: {}, Sess: {}, Svc: {}, Jti: {}, Rt: {},
+	User: {}, Sess: {}, Susp: {}, Svc: {}, Jti: {}, Rt: {},
 	Prof: {}, File: {}, Post: {}, Cmt: {}, Tag: {}, Conv: {}, Msg: {},
 	Stkr: {}, Freq: {}, Creq: {}, Btl: {}, Intn: {},
 	Tkt: {}, Tmsg: {}, Qst: {}, Qatt: {}, Rpt: {},

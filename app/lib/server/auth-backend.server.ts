@@ -12,7 +12,17 @@ export interface UserSummary {
   avatar: string | null;
 }
 
+export type AppealStatus = "eligible" | "pending" | "rejected";
+
+export function parseAppealStatus(value: unknown): AppealStatus | undefined {
+  if (value === undefined || value === "eligible" || value === "pending" || value === "rejected") {
+    return value;
+  }
+  throw new Error("Invalid suspension appeal status.");
+}
+
 export interface BackendAuthSession {
+  appealStatus?: AppealStatus;
   userId: string;
   sessionId: string;
   expiresAt: number;
@@ -32,6 +42,7 @@ export interface OidcCredentials {
 }
 
 export interface UserInfoStatus {
+  appeal_status?: AppealStatus;
   user_id: string;
   session_id: string;
   profile_version: number;
@@ -149,6 +160,7 @@ export async function provisionAuthUserSession(
   }
 
   return {
+    appealStatus: parseAppealStatus(raw.appeal_status),
     userId: u.user_id,
     sessionId: raw.session_id,
     expiresAt: raw.expires_at,
@@ -190,6 +202,7 @@ async function profileRequest(
     ? (raw.profile as Record<string, unknown>)
     : null;
   return {
+    appeal_status: parseAppealStatus(raw.appeal_status),
     user_id: String(raw?.user_id ?? userId),
     session_id: String(raw?.session_id ?? sessionId),
     profile_version:

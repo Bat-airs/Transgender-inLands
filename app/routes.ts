@@ -14,6 +14,7 @@ export default [
 
   // 前台 SSR 页面路由
   index("routes/_index.tsx"),
+  route("suspended", "routes/suspended.tsx"),
   route("login", "routes/login.tsx"),
   route("account", "routes/account.tsx"),
   route("me/home", "routes/me.home.tsx"),

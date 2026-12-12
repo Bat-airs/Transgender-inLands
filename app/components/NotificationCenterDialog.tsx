@@ -562,6 +562,10 @@ export const NotificationBellButton = memo(function NotificationBellButton({
               const reason = typeof payload.reason === "string" ? payload.reason : "";
               void refreshAppSession().then((next) => {
                 if (!next) {
+                  if (reason === "account_banned") {
+                    window.location.replace("/login");
+                    return;
+                  }
                   enqueueSnackbar(
                     reason === "backchannel_logout"
                       ? "您的登录会话已被身份提供方注销，请重新登录"

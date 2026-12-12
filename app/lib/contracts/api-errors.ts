@@ -72,6 +72,8 @@ const businessErrorCatalog: Record<string, BusinessErrorSpec> = {
     type: "invalid_request_error",
     message: "The submitted content violates community safety guidelines.",
   },
+  suspension_changed: { type: "conflict_error", message: "暂停或申诉状态已变更，请刷新后查看。" },
+  appeal_closed: { type: "conflict_error", message: "本次暂停已提交过申诉，不能重复提交。" },
   already_exists: { type: "conflict_error", message: "The requested resource already exists." },
   rate_limited: { type: "rate_limit_error", message: "Too many requests. Please try again later." },
   insufficient_coins: {

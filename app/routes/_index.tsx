@@ -46,7 +46,7 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<HomeLoade
   const url = new URL(request.url);
   const city = url.searchParams.get("city")?.trim() ?? "";
   const page = Math.max(1, Number(url.searchParams.get("page") ?? "1") || 1);
-  const session = await getServerSession(request).catch(() => null);
+  const session = await getServerSession(request);
 
   const qs = new URLSearchParams();
   if (city) qs.set("city", city);

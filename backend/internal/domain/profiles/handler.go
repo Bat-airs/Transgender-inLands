@@ -36,10 +36,10 @@ var (
 		{"key": "life", "name": "生活分享", "max_chars": 1000},
 		{"key": "sos", "name": "紧急求助", "max_chars": 1500, "alert": true},
 	}
-	bannedWords = []string{"药代", "代购", "转账", "手术中介", "包养", "加微信付费"}
-	reBirthday  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-	reHrtStart  = regexp.MustCompile(`^\d{4}-\d{2}$`)
-	reTwitter   = regexp.MustCompile(`^[A-Za-z0-9_]{1,15}$`)
+	bannedWords     = []string{"药代", "代购", "转账", "手术中介", "包养", "加微信付费"}
+	reBirthday      = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	reHrtStart      = regexp.MustCompile(`^\d{4}-\d{2}$`)
+	reTwitter       = regexp.MustCompile(`^[A-Za-z0-9_]{1,15}$`)
 	reDecorWidgetID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 )
 
@@ -405,7 +405,7 @@ func (h *Handler) GetMe(c *gin.Context) {
 
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{
-		"user_id":     userID,
+		"user_id": userID,
 		"idp_profile": gin.H{
 			"name":            nsPtr(name),
 			"displayName":     nsPtr(displayName),
@@ -725,13 +725,13 @@ func (h *Handler) PatchMe(c *gin.Context) {
 		nextReviewed = true
 	}
 	now := time.Now().Unix()
-	_, err = h.Store.DB.ExecContext(ctx,
+	res, err := h.Store.DB.ExecContext(ctx,
 		`UPDATE users SET
 			city = ?, region = ?, district = ?, gender = ?, gender_vis = ?, bio = ?,
 			intent_json = ?, birthday = ?, birthday_vis = ?, hrt_start = ?, hrt_vis = ?,
 			twitter = ?, twitter_vis = ?, contacts_json = ?, contact_visibility = ?,
 			album_vis = ?, avatar = ?, profile_version = profile_version + 1, reviewed = ?, status = 'active', consent_at = COALESCE(consent_at, ?), updated_at = ?
-		 WHERE user_id = ?`,
+		 WHERE user_id = ? AND status IN ('active', 'hidden')`,
 		city, region, district, gender, genderVis, bio,
 		intentJSON, bday, bdayVis, hrt, hrtVis,
 		tw, twVis, contactsJSON, contactVis,
@@ -739,6 +739,10 @@ func (h *Handler) PatchMe(c *gin.Context) {
 	)
 	if err != nil {
 		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		httpx.SendAuthorizationFailure(c, "token_revoked")
 		return
 	}
 	h.Store.Audit(ctx, userID, "profile_update", "")
@@ -998,6 +1002,15 @@ func (h *Handler) DeleteMe(c *gin.Context) {
 	ctx := c.Request.Context()
 	now := time.Now().Unix()
 
+	res, err := h.Store.DB.ExecContext(ctx, `UPDATE users SET status = 'deleted', updated_at = ? WHERE user_id = ? AND status IN ('active', 'hidden')`, now, userID)
+	if err != nil {
+		httpx.SendDetailError(c, 500, "internal_error")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		httpx.SendAuthorizationFailure(c, "token_revoked")
+		return
+	}
 	rows, _ := h.Store.DB.QueryContext(ctx, `SELECT session_id FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL`, userID)
 	if rows != nil {
 		for rows.Next() {
@@ -1009,7 +1022,7 @@ func (h *Handler) DeleteMe(c *gin.Context) {
 		rows.Close()
 	}
 	_, _ = h.Store.DB.ExecContext(ctx, `UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, ?) WHERE user_id = ?`, now, userID)
-	_, _ = h.Store.DB.ExecContext(ctx, `UPDATE users SET status = 'deleted', updated_at = ? WHERE user_id = ?`, now, userID)
+
 	h.Store.Audit(ctx, userID, "account_delete", "")
 
 	httpx.NoStore(c)

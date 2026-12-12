@@ -4,6 +4,7 @@ import {
   Links,
   Meta,
   Outlet,
+  redirect,
   Scripts,
   ScrollRestoration,
   useLoaderData,
@@ -16,7 +17,7 @@ import { SnackbarProvider } from "notistack";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import "dayjs/locale/zh-cn";
-import { getServerSession, type AppSession } from "~/lib/server/auth.server";
+import { readAppSession, type AppSession } from "~/lib/server/auth.server";
 import { AppSessionProvider } from "~/lib/client/session-context";
 import { WorkspaceThemeProvider } from "~/lib/theme/theme-context";
 import { getEmotionCache, THEME_PREPAINT_SCRIPT } from "~/lib/theme/emotion-cache";
@@ -43,7 +44,10 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<{
   if (new URL(request.url).pathname.endsWith(".data")) {
     return {};
   }
-  const session = await getServerSession(request).catch(() => null);
+  const session = await readAppSession(request).catch(() => null);
+  if (session?.appeal_status && new URL(request.url).pathname !== "/suspended") {
+    throw redirect("/suspended");
+  }
   return { session };
 }
 
@@ -106,9 +110,11 @@ export default function App() {
               error: MuiToastContent,
             }}
           >
-            <WorkspaceShell session={session} reducedMotion={reducedMotion}>
-              <Outlet />
-            </WorkspaceShell>
+            {session?.appeal_status ? <Outlet /> : (
+              <WorkspaceShell session={session} reducedMotion={reducedMotion}>
+                <Outlet />
+              </WorkspaceShell>
+            )}
           </SnackbarProvider>
         </LocalizationProvider>
       )}
