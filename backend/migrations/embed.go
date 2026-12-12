@@ -1,0 +1,21 @@
+package migrations
+
+import _ "embed"
+
+//go:embed 001_init.sql
+var init001SQL string
+
+//go:embed 002_rbac.sql
+var rbac002SQL string
+
+//go:embed 003_post_likes_bookmarks.sql
+var likesBookmarks003SQL string
+
+//go:embed 004_home_decor.sql
+var homeDecor004SQL string
+
+//go:embed 005_coin_tasks.sql
+var coinTasks005SQL string
+
+// InitSQL 按顺序合并所有幂等 DDL 迁移脚本，供启动时统一执行。
+var InitSQL = init001SQL + "\n;\n" + rbac002SQL + "\n;\n" + likesBookmarks003SQL + "\n;\n" + homeDecor004SQL + "\n;\n" + coinTasks005SQL

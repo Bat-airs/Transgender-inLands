@@ -1,0 +1,4711 @@
+[
+  {
+    "legacy_id": "med-1",
+    "cat": "med",
+    "type": "single",
+    "prompt": "补的有效成分是？",
+    "img": "",
+    "options": [
+      "雌二醇",
+      "戊酸雌二醇",
+      "炔雌醇",
+      "结合雌激素"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "补是戊酸雌二醇片；诺才是半水合雌二醇。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "med-2",
+    "cat": "med",
+    "type": "single",
+    "prompt": "单次口服 1 mg 补，血清雌二醇峰值大约多少？",
+    "img": "",
+    "options": [
+      "约 15 pg/mL",
+      "约 50 pg/mL",
+      "约 100 pg/mL",
+      "约 200 pg/mL"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "说明书数据：单次 1 mg 约提供 15 pg/mL 峰值，远低于一般建议的 100 pg/mL 以上。",
+    "src_name": "戊酸雌二醇",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/estrogen/estradiol-valerate",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "med-3",
+    "cat": "med",
+    "type": "single",
+    "prompt": "雌凝胶的常规每日用量是？",
+    "img": "",
+    "options": [
+      "1 泵",
+      "2～4 泵（2.5～5 g）",
+      "10 泵以上",
+      "每周注射一次"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "说明书用量为每天 1～2 计量尺（2～4 泵），即 2.5～5 g 凝胶。",
+    "src_name": "雌凝胶",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/estrogen/gel",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "med-4",
+    "cat": "med",
+    "type": "single",
+    "prompt": "关于雌凝胶的涂抹面积，有体内研究提示？",
+    "img": "",
+    "options": [
+      "摊得越薄越大面积越好",
+      "小面积涂药的吸收率反而更高",
+      "面积大小没有影响",
+      "只能涂在大腿内侧"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "有体内研究显示小面积用药后的吸收率高于大面积摊薄，雌二醇峰值和累积剂量更高。",
+    "src_name": "雌凝胶",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/estrogen/gel",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "med-5",
+    "cat": "med",
+    "type": "single",
+    "prompt": "抽血前在采血那一侧手臂涂过凝胶，测出的雌二醇会怎样？",
+    "img": "",
+    "options": [
+      "略微偏低",
+      "没有影响",
+      "异常偏高、没有参考价值",
+      "完全测不出"
+    ],
+    "answer": [
+      2
+    ],
+    "answer_index": 2,
+    "explanation": "采血前不要在采血手臂用药，有编者因此测出 E2 > 19856.78 pmol/L 这种无意义的数。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "med-6",
+    "cat": "med",
+    "type": "single",
+    "prompt": "同样剂量下，哪种雌激素给药途径的静脉血栓风险最低？",
+    "img": "",
+    "options": [
+      "口服",
+      "透皮",
+      "注射",
+      "舌下含服"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "相对风险：口服 ≤1 mg/天 为 1.2 倍，>1 mg/天 1.4 倍；透皮 ≤50 μg/天 0.9 倍、>50 μg/天 1.1 倍。",
+    "src_name": "用药风险",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/risk",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "med-7",
+    "cat": "med",
+    "type": "single",
+    "prompt": "雌激素最常见的不良反应是？",
+    "img": "",
+    "options": [
+      "乳房胀痛、水肿、头痛",
+      "骨质疏松",
+      "视力永久下降",
+      "免疫力下降"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "最常见的是乳房紧张/疼痛、腹痛、水肿与头痛。",
+    "src_name": "用药风险",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/risk",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "med-8",
+    "cat": "med",
+    "type": "single",
+    "prompt": "诺的常见规格是？",
+    "img": "",
+    "options": [
+      "0.5 mg 与 1 mg",
+      "1 mg 与 2 mg",
+      "2 mg 与 4 mg",
+      "只有 5 mg"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "1 mg（红色）与 2 mg（蓝色）两种，28 片/盒。",
+    "src_name": "雌二醇片",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/estrogen/estradiol",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "med-9",
+    "cat": "med",
+    "type": "single",
+    "prompt": "富士日雌（Progynon Depot）针剂，每瓶含有？",
+    "img": "",
+    "options": [
+      "5 mg 戊酸雌二醇",
+      "10 mg 戊酸雌二醇 / 1 mL",
+      "25 mg 环戊丙酸雌二醇",
+      "100 mg 黄体酮"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "一盒 10 瓶，每瓶 1 mL，含 10 mg 戊酸雌二醇，是油性注射液。",
+    "src_name": "雌二醇针剂",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/estrogen/injection/estrogen-injection",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "med-10",
+    "cat": "med",
+    "type": "single",
+    "prompt": "美雌（Depo-Estradiol）针剂的有效成分是？",
+    "img": "",
+    "options": [
+      "戊酸雌二醇",
+      "环戊丙酸雌二醇",
+      "苯甲酸雌二醇",
+      "结合雌激素"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "Depo-Estradiol 用的是环戊丙酸雌二醇（Estradiol Cypionate），与戊酸雌二醇不是同一种酯。",
+    "src_name": "雌二醇针剂",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/estrogen/injection/estrogen-injection",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-1",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "螺的抗雄作用主要通过什么实现？",
+    "img": "",
+    "options": [
+      "抑制睾酮合成",
+      "阻断雄激素受体",
+      "抑制垂体分泌 FSH",
+      "破坏睾丸组织"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "螺是醛固酮拮抗剂，同时阻断雄激素受体；它本身不会显著降低睾酮，阻断效力较弱，需要较大剂量。",
+    "src_name": "螺片",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/spironolactone",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-2",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "螺的绝对禁忌是？",
+    "img": "",
+    "options": [
+      "低血糖",
+      "高钾血症",
+      "贫血",
+      "甲亢"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "高钾血症患者切勿服用；开始前血钾应低于 5.0 mmol/L 且肾功能正常。",
+    "src_name": "螺片",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/spironolactone",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-3",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "服用螺期间需要重点监测哪些指标？",
+    "img": "",
+    "options": [
+      "血钾、血肌酐、尿酸",
+      "血小板计数",
+      "听力",
+      "视力"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "螺保钾，可能影响电解质；还需注意避免同时服用其他保钾利尿药或补钾制剂。",
+    "src_name": "螺片",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/spironolactone",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-4",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "比卡鲁胺相比螺的特点是？",
+    "img": "",
+    "options": [
+      "需要更大剂量",
+      "拮抗作用更强，可以用更低的剂量",
+      "不作用于雄激素受体",
+      "只适用于女性"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "比卡鲁胺是非甾体抗雄制剂，拮抗作用远强于螺，故剂量更低，但价格明显更高。",
+    "src_name": "比卡鲁胺片",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/bicalutamide",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-5",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "色的常用推荐剂量是？",
+    "img": "",
+    "options": [
+      "10～12.5 mg/天",
+      "50 mg/天",
+      "100 mg/天",
+      "200 mg/天"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "与雌二醇合用约 10 mg/天已可最大程度抑制睾酮；SOC-8 也建议 10 mg/天。",
+    "src_name": "色",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/cyproterone",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-6",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "关于色单药治疗，下列说法正确的是？",
+    "img": "",
+    "options": [
+      "单药就能完全抑制睾酮",
+      "即使在最大推荐剂量下也不能完全抑制，需与雌激素合用",
+      "完全不能使用",
+      "只能术后使用"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "单药治疗即使在 10～12.5 mg/天 也无法完全抑制睾酮，和雌激素合用时才可以。",
+    "src_name": "色",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/cyproterone",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-7",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "长期、高剂量使用色，需要特别留意的肿瘤风险是？",
+    "img": "",
+    "options": [
+      "乳腺癌",
+      "脑膜瘤",
+      "肺癌",
+      "淋巴瘤"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "脑膜瘤风险与剂量和使用时长正相关；累积剂量高于 10 g 建议做 MRI。",
+    "src_name": "色",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/cyproterone",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-8",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "色可能升高抑郁风险，与哪种维生素缺乏有关？",
+    "img": "",
+    "options": [
+      "维生素 B12",
+      "维生素 C",
+      "维生素 E",
+      "叶酸"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "色可能诱发维生素 B12 缺乏，而 B12 缺乏与多种情绪问题相关，有必要适量补充。",
+    "src_name": "色",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/cyproterone",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-9",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "GnRH 类似物在跨性别青少年中的主要用途是？",
+    "img": "",
+    "options": [
+      "青春期阻断",
+      "增强第二性征",
+      "替代雌激素",
+      "治疗贫血"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "被比喻为「青春期的暂停键」，让第二性征发育暂停，给孩子时间探索自我。",
+    "src_name": "GnRH 类似物",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/gnrha",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-10",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "停用 GnRH 类似物后会发生什么？",
+    "img": "",
+    "options": [
+      "青春期永久停止",
+      "原有青春期会重新启动",
+      "必须立刻手术",
+      "骨密度永久无法恢复"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "具有良好的可逆性：停药后原有青春期重新启动。",
+    "src_name": "GnRH 类似物",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/gnrha",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "aa-11",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "GnRH 类似物对已经发育的喉结、嗓音、骨骼有作用吗？",
+    "img": "",
+    "options": [
+      "会明显缩小",
+      "无逆转作用",
+      "会完全消失",
+      "会发育得更快"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "对部分已经发育的第二性征（喉结、嗓音、骨骼）没有逆转作用；它也不直接改变性别认同。",
+    "src_name": "GnRH 类似物",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/antiandrogen/gnrha",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-1",
+    "cat": "test",
+    "type": "single",
+    "prompt": "性激素六项里，最需要关注的是哪三项？",
+    "img": "",
+    "options": [
+      "雌二醇、睾酮、泌乳素",
+      "FSH、LH、孕酮",
+      "雌酮、雌三醇、DHT",
+      "皮质醇、ACTH、TSH"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "六项里雌二醇、睾酮、泌乳素较为重要；其余指标在完全检查后一段时间可只查所关注的几项。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-2",
+    "cat": "test",
+    "type": "single",
+    "prompt": "抽血查激素，最佳时机是？",
+    "img": "",
+    "options": [
+      "服药后马上",
+      "接近下一次用药前",
+      "任何时间都一样",
+      "必须空腹且清晨"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "应在接近下一次用药前（谷值）抽血，不要在服药之后立即检查。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-3",
+    "cat": "test",
+    "type": "single",
+    "prompt": "治疗期间的肝功能，建议多久查一次？",
+    "img": "",
+    "options": [
+      "每年一次",
+      "每三个月一次",
+      "每三年一次",
+      "不需要查"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "强烈建议治疗开始前查一次，治疗期间每三个月定期检查。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-4",
+    "cat": "test",
+    "type": "single",
+    "prompt": "开始使用色或比卡鲁胺后，前六个月尤其要盯哪个指标？",
+    "img": "",
+    "options": [
+      "肝功能",
+      "听力",
+      "视力",
+      "身高"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "这两个药的说明与经验都提示前六个月要格外留意肝功能。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-5",
+    "cat": "test",
+    "type": "single",
+    "prompt": "非针剂雌二醇，谷值建议维持在什么范围？",
+    "img": "",
+    "options": [
+      "30 pg/mL 以上",
+      "55～150 pg/mL，建议 100 pg/mL 以上",
+      "500 pg/mL 以上",
+      "越低越安全"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "平均值 100～200 pg/mL，谷值 55～150 pg/mL，建议 100 以上；针剂要求谷值 200 以上。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-6",
+    "cat": "test",
+    "type": "single",
+    "prompt": "针剂雌二醇建议的谷值是？",
+    "img": "",
+    "options": [
+      "100 pg/mL 以上",
+      "200 pg/mL 以上",
+      "50 pg/mL 以上",
+      "没有要求"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "针剂代谢特征不同，谷值建议 200 pg/mL 以上。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-7",
+    "cat": "test",
+    "type": "single",
+    "prompt": "用螺时，睾酮这项检查的参考价值如何？",
+    "img": "",
+    "options": [
+      "非常有参考价值",
+      "参考价值不大，因为螺不会显著降低睾酮",
+      "必须每周查一次",
+      "可以替代雌二醇检查"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "螺只阻断受体、不降睾酮，所以睾酮数值说明不了抗雄效果；比卡鲁胺同理。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-8",
+    "cat": "test",
+    "type": "single",
+    "prompt": "睾丸切除后一段时间，FSH/LH 明显偏高可能提示？",
+    "img": "",
+    "options": [
+      "雌二醇用量不足",
+      "雌二醇用量过大",
+      "必然是垂体瘤",
+      "需要补充雄激素"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "术后 FSH/LH 会偏高，过高可能存在雌二醇用量不足。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-9",
+    "cat": "test",
+    "type": "single",
+    "prompt": "做激素和相关血液检查，一般挂哪个科？",
+    "img": "",
+    "options": [
+      "内分泌科（男科、妇科也能做）",
+      "急诊科",
+      "皮肤科",
+      "口腔科"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "中国大陆任何一家三甲医院都可以做；挂号挂内分泌科门诊即可。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-10",
+    "cat": "test",
+    "type": "single",
+    "prompt": "长期处于雌二醇、睾酮「双低」状态，主要风险是？",
+    "img": "",
+    "options": [
+      "骨密度下降",
+      "脱发",
+      "近视",
+      "必然贫血"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "雌二醇和睾酮都有利于维持骨密度，双低会导致骨质流失，例如青春期阻断或不充分的激素治疗。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "test-11",
+    "cat": "test",
+    "type": "single",
+    "prompt": "接受手术前，雌、孕激素一般应如何处理？",
+    "img": "",
+    "options": [
+      "术前一个月内停用",
+      "术前一天停用即可",
+      "完全不用停",
+      "反而要加量"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "雌、孕激素增强凝血，术前一个月内停用，术后卧床期间也应停用，具体遵医嘱。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "risk-1",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "对雌激素和孕激素来说，血栓属于？",
+    "img": "",
+    "options": [
+      "常见副作用，无需在意",
+      "禁忌症之一",
+      "与激素完全无关",
+      "只发生在顺性别男性身上"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "血栓是雌、孕激素的禁忌症之一；长年高剂量用药或手术前要格外注意。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "risk-2",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "长期使用雌、孕激素，乳腺方面应该？",
+    "img": "",
+    "options": [
+      "完全不用关注",
+      "关注乳腺癌风险，有家族史者尤其注意",
+      "提前做预防性切除",
+      "停止所有监测"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "雌、孕激素会提高乳腺癌风险，长期使用者应关注，有家族史者尤甚。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "risk-3",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "高甘油三酯水平与哪种罕见风险相关？",
+    "img": "",
+    "options": [
+      "胰腺炎",
+      "骨折",
+      "近视",
+      "耳聋"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "高甘油三酯与罕见的胰腺炎有关，有既往史者慎用雌激素并密切监测。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "risk-4",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "肾功能不全者使用螺，要特别警惕？",
+    "img": "",
+    "options": [
+      "高钾血症",
+      "低血糖",
+      "低血压",
+      "贫血"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "肾功能不全时螺可能加剧高钾血症；雌激素则可能加重体液潴留，都需密切监测。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "risk-5",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "雌激素对血脂的常见影响是？",
+    "img": "",
+    "options": [
+      "降低低密度脂蛋白、升高甘油三酯",
+      "升高低密度脂蛋白、降低甘油三酯",
+      "对血脂没有影响",
+      "同时降低所有血脂"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "雌激素可降低 LDL、提高甘油三酯；部分抗雄药（螺、比卡鲁胺）则可提高 LDL。",
+    "src_name": "治疗期间的监测",
+    "src_url": "https://mtf.wiki/zh-cn/docs/medicine/monitoring",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "care-1",
+    "cat": "care",
+    "type": "single",
+    "prompt": "在中国大陆，HRT 常用药物基本属于？",
+    "img": "",
+    "options": [
+      "处方药",
+      "非处方药",
+      "保健品",
+      "食品"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "几乎均为处方药，购买需遵循处方药规范；部分线下药店可当场开方买补等。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "care-2",
+    "cat": "care",
+    "type": "single",
+    "prompt": "已经持有上级医院或资深医生开的 HRT 处方，续药通常可以？",
+    "img": "",
+    "options": [
+      "带材料去普通门诊或简易门诊",
+      "必须重新做一整套首诊评估",
+      "只能线上购买",
+      "无法续药"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "凭已有处方或病历通常可直接在普通门诊、简易门诊续开。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "care-3",
+    "cat": "care",
+    "type": "single",
+    "prompt": "16～18 岁进行常规激素治疗，原则上需要？",
+    "img": "",
+    "options": [
+      "不需要任何人的同意",
+      "监护人同意",
+      "必须先完成手术",
+      "必须住校"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "16 至 18 周岁可以进行常规激素治疗，原则上需要监护人同意；18 周岁后可独立进行。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "care-4",
+    "cat": "care",
+    "type": "single",
+    "prompt": "未满 16 岁且处于青春期，医生可能会建议？",
+    "img": "",
+    "options": [
+      "GnRH 类似物做青春期阻断",
+      "立刻做手术",
+      "大剂量雄激素",
+      "完全不用管"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "未满 16 周岁若处于青春期，医生可能建议 GnRH 类似物进行青春期阻断治疗。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "care-5",
+    "cat": "care",
+    "type": "single",
+    "prompt": "本站收录的、能提供较系统 HRT 用药评估与指导的机构包括？",
+    "img": "",
+    "options": [
+      "上海九院、北医三院、广州暨南一院",
+      "社区口腔诊所",
+      "宠物医院",
+      "任意药店"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "上海九院（程辰）、北医三院、广州暨南一院（高绿芬）等；其余多数医院只能开药、指导保守。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "care-6",
+    "cat": "care",
+    "type": "single",
+    "prompt": "2022 版《性别重置技术临床应用管理规范》要求手术对象提供什么证明？",
+    "img": "",
+    "options": [
+      "已告知直系亲属拟重置手术的证明",
+      "收入证明",
+      "学历证明",
+      "房产证明"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "直系亲属包括祖父母、父母、兄弟姐妹、子女等；父母双亡或失联时可能需死亡证明等材料。",
+    "src_name": "常见法律问题",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/legal-faq",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "idea-1",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "RLE 指的是？",
+    "img": "",
+    "options": [
+      "实际生活体验",
+      "激素替代疗法",
+      "性别重置手术",
+      "面部女性化"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "Real-life experience，指全天候按认同的性别角色生活。",
+    "src_name": "缩写词语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/abbreviation",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "idea-2",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "SRT（性别重置疗法）包含哪些内容？",
+    "img": "",
+    "options": [
+      "只有手术",
+      "HRT 和 SRS 等",
+      "只有心理咨询",
+      "只有证件变更"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "SRT 包含 HRT 和 SRS 等；SRS 单指性别重置手术。",
+    "src_name": "缩写词语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/abbreviation",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "idea-3",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "FFS 和 VFS 分别指？",
+    "img": "",
+    "options": [
+      "面部女性化手术 / 声音女性化手术",
+      "声音 / 面部",
+      "隆胸 / 脱毛",
+      "激素 / 手术"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "Facial feminization surgery 与 Voice feminization surgery。",
+    "src_name": "缩写词语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/abbreviation",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "idea-4",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "「幻想变性性兴奋理论（AG）」在今天的地位是？",
+    "img": "",
+    "options": [
+      "主流诊断标准",
+      "一般认为是过时的理论",
+      "写进了 ICD-11",
+      "被 WPATH 推荐"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "本站明确标注为过时理论，并收录了对其性欲倒错模型的批判。",
+    "src_name": "缩写词语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/abbreviation",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "idea-5",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "WPATH 是什么组织？",
+    "img": "",
+    "options": [
+      "世界跨性别人士健康专业协会",
+      "世界卫生组织",
+      "美国精神医学会",
+      "国际疾病分类机构"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "World Professional Association for Transgender Health，其 SOC-8 是重要照护指南。",
+    "src_name": "缩写词语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/abbreviation",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "idea-6",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "AMAB 的意思是？",
+    "img": "",
+    "options": [
+      "出生时被指定男性",
+      "出生时被指定女性",
+      "男跨女",
+      "性别不一致"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "Assigned male at birth；对应的 AFAB 是出生时被指定女性。",
+    "src_name": "缩写词语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/abbreviation",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "idea-7",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "ICD-11 把「性别不一致」放在了哪一章？",
+    "img": "",
+    "options": [
+      "精神和行为障碍",
+      "性健康相关情况",
+      "内分泌与代谢",
+      "神经系统"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "从精神障碍章节移出，归入新的「性健康相关情况」，以减少污名化同时保留就医通道。",
+    "src_name": "关于 ICD-11",
+    "src_url": "https://mtf.wiki/zh-cn/docs/psyco/ICD11",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "idea-8",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "ICD-11 与 DSM-5 在跨性别诊断上的关键区别是？",
+    "img": "",
+    "options": [
+      "DSM-5 仍列为精神障碍，并要求存在痛苦或功能损害",
+      "ICD-11 要求必须有痛苦",
+      "两者完全相同",
+      "DSM-5 已删除该诊断"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "DSM-5 的「性别烦躁」强调痛苦和功能障碍；ICD-11 的性别不一致则不以痛苦为必要条件。",
+    "src_name": "关于 ICD-11",
+    "src_url": "https://mtf.wiki/zh-cn/docs/psyco/ICD11",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "idea-9",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "ICD-11 中「青春期或成年期性别不一致」在什么时候不能诊断？",
+    "img": "",
+    "options": [
+      "青春期开始之前",
+      "18 岁之前",
+      "结婚之前",
+      "手术之后"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "青春期开始之前不能给与此诊断；仅凭性别差异行为和偏好也不足以诊断。",
+    "src_name": "关于 ICD-11",
+    "src_url": "https://mtf.wiki/zh-cn/docs/psyco/ICD11",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "idea-10",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "「性别肯定手术」通常包括？",
+    "img": "",
+    "options": [
+      "只有阴道成形术",
+      "FFS、隆乳、睾丸切除、阴道/外阴成形等",
+      "只有喉结切除",
+      "只有脱毛"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "概念范围很广，但中国大陆习惯语境里常被等同于生殖器相关手术。",
+    "src_name": "基本概念（手术）",
+    "src_url": "https://mtf.wiki/zh-cn/docs/srs/terminology",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "slang-1",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "圈内说「木桶饭」，指的是？",
+    "img": "",
+    "options": [
+      "真的木桶饭",
+      "跨性别女性（MtF 的拼音谐音）",
+      "一种激素药",
+      "手术方式"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "源于 Male-to-Female 缩写的拼音联想「Mù tǒng Fàn」，同类还有「飞天猫」「满天星」。",
+    "src_name": "通俗用语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/colloquialism",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "slang-2",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "圈内说的「糖」，通常指？",
+    "img": "",
+    "options": [
+      "真的糖果",
+      "激素治疗用的药物",
+      "抗抑郁药",
+      "维生素"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "「糖」是对 HRT 药物的代称，买药、囤药常被说成「买糖」。",
+    "src_name": "通俗用语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/colloquialism",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "slang-3",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「pass」在圈内是什么意思？",
+    "img": "",
+    "options": [
+      "通过考试",
+      "性别表达能被第三方当作认同的性别",
+      "手术成功",
+      "通过审核"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "形容词，指性别表达取得第三者视角的认同；HRT 等手段可以改善 pass 焦虑。",
+    "src_name": "通俗用语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/colloquialism",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "slang-4",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「GD」是哪个词的缩写？",
+    "img": "",
+    "options": [
+      "Gender Dysphoria（性别焦虑）",
+      "Gender Design",
+      "General Doctor",
+      "Gender Data"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "即 Gender Dysphoria，中文常译性别不安、性别焦虑。",
+    "src_name": "通俗用语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/colloquialism",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "slang-5",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「深柜」指的是？",
+    "img": "",
+    "options": [
+      "柜子很深",
+      "因为某些原因不暴露自己是跨儿",
+      "已经出柜",
+      "做了手术"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "形容词，指因某些原因不暴露跨性别身份；对应的公开承认自己是跨儿则是「出柜」。",
+    "src_name": "通俗用语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/colloquialism",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "slang-6",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「炸柜」指的是？",
+    "img": "",
+    "options": [
+      "把柜子炸了",
+      "通过一些行为让深柜的人被迫出柜",
+      "主动出柜",
+      "搬家"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "指通过某些行为使深柜状态的跨儿被迫出柜——所以未经同意不要替别人出柜。",
+    "src_name": "通俗用语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/colloquialism",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "slang-7",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「药娘」这个词使用时要注意什么？",
+    "img": "",
+    "options": [
+      "随便用",
+      "可能带冒犯意味，尤其是被圈外人使用",
+      "是正式医学名词",
+      "只能指顺性别女性"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "指通过 HRT 使自身女性化的人群；该称呼被「外人」使用时可能具有冒犯意味，MtF 不都是药娘，药娘也不一定是 MtF。",
+    "src_name": "通俗用语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/colloquialism",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "slang-8",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「天赋党」和「抽奖」分别指？",
+    "img": "",
+    "options": [
+      "先天条件更接近认同性别的跨儿 / 去医院做相关诊断检查",
+      "有钱人 / 买彩票",
+      "手术医生 / 体检",
+      "学生 / 考试"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "天赋党指先天身体条件更靠近认同性别；「抽奖」指去医院做染色体、腹部平扫等诊断。",
+    "src_name": "通俗用语表",
+    "src_url": "https://mtf.wiki/zh-cn/docs/useful-info/colloquialism",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "daily-1",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "嗓音女性化训练在医学上属于？",
+    "img": "",
+    "options": [
+      "言语治疗",
+      "外科手术",
+      "精神分析",
+      "营养学"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "属于言语治疗范畴，通常先完成系统训练，再考虑是否手术。",
+    "src_name": "嗓音训练综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/vocal-therapy/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "daily-2",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "音高监测 App 的作用是？",
+    "img": "",
+    "options": [
+      "指导你该怎么练",
+      "只帮助监控音高等指征",
+      "可以替代手术",
+      "保证声音一定变好"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "软件并不能指导训练，只是帮助监控音高这类指征。",
+    "src_name": "嗓音训练综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/vocal-therapy/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "daily-3",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "做完嗓音女性化手术后？",
+    "img": "",
+    "options": [
+      "不再需要训练",
+      "仍然需要嗓音训练作为补充",
+      "必须禁声一年",
+      "可以完全靠唱歌替代"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "术后仍需嗓音训练来调整发音、气质等。",
+    "src_name": "嗓音训练综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/vocal-therapy/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "daily-5",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "激光脱毛与 IPL（强脉冲光）之间，更推荐？",
+    "img": "",
+    "options": [
+      "IPL",
+      "激光",
+      "两者完全一样",
+      "都不建议"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "IPL 光谱宽、能量分散，可能造成表皮受热过度；激光脉宽可精确匹配毛囊。",
+    "src_name": "脱毛综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hair-removal/overview-hair-removal",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "daily-6",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "医学上说的「永久脱毛」特指？",
+    "img": "",
+    "options": [
+      "激光脱毛",
+      "电解脱毛",
+      "剃毛",
+      "蜜蜡"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "永久脱毛特指电解脱毛，但医疗电解脱毛在国内可得性相当有限。",
+    "src_name": "脱毛综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hair-removal/overview-hair-removal",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "daily-7",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "开始雌激素 + 抗雄治疗后，体毛通常？",
+    "img": "",
+    "options": [
+      "变粗变快",
+      "变细变慢，达到永久减少所需疗程常更短",
+      "完全不变",
+      "立刻永久消失"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "接受雌激素/抗雄后体毛会逐步变细变慢，实际疗程常比一般人群短。",
+    "src_name": "脱毛综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hair-removal/overview-hair-removal",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-1",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《放浪男孩》里，二鸟修一的性别认同是？",
+    "img": "",
+    "options": [
+      "想成为男孩的女孩",
+      "想成为女孩的男孩",
+      "性别认同是男性",
+      "无性恋"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "修一出生时被指定为男性，但一直想成为女孩子；他和想成为男孩的高槻佳乃互为镜像，是这部作品的核心。",
+    "src_name": "放浪男孩",
+    "src_url": "https://zh.wikipedia.org/zh-cn/放浪男孩",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-2",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《放浪男孩》的高槻佳乃，最准确的描述是？",
+    "img": "",
+    "options": [
+      "想成为男生的女孩",
+      "想成为女生的男孩",
+      "跨性别女性",
+      "顺性别女生"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "佳乃出生时被指定为女性，却一直想成为男生，和修一正好相反。",
+    "src_name": "放浪男孩",
+    "src_url": "https://zh.wikipedia.org/zh-cn/放浪男孩",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-3",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《放浪男孩》的作者是？",
+    "img": "",
+    "options": [
+      "志村贵子",
+      "吉田秋生",
+      "羽海野千花",
+      "入间人间"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "志村贵子 2002 年起连载的漫画，2007 年动画化；她的作品常写性别与性的边界。",
+    "src_name": "放浪男孩",
+    "src_url": "https://zh.wikipedia.org/zh-cn/放浪男孩",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-4",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《世界计划 缤纷舞台！》里，晓山瑞希的官方角色资料把性别写成？",
+    "img": "",
+    "options": [
+      "女性",
+      "男性",
+      "「？」",
+      "未填写"
+    ],
+    "answer": [
+      2
+    ],
+    "answer_index": 2,
+    "explanation": "官方一直没给明确答案，剧情也留着空间；英文社区多按跨女解读，国服社区长期流行「糖男论」。",
+    "src_name": "晓山瑞希",
+    "src_url": "https://zh.moegirl.org.cn/晓山瑞希",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-5",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "晓山瑞希属于哪个组合？",
+    "img": "",
+    "options": [
+      "Leo/need",
+      "MORE MORE JUMP!",
+      "Vivid BAD SQUAD",
+      "25 时，Nightcord de."
+    ],
+    "answer": [
+      3
+    ],
+    "answer_index": 3,
+    "explanation": "瑞希是「25 时，Nightcord de.」的成员，负责插画/动画相关的工作。",
+    "src_name": "晓山瑞希",
+    "src_url": "https://zh.moegirl.org.cn/晓山瑞希",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-6",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《别当欧尼酱了！》里，绪山真寻变成女孩的直接原因是？",
+    "img": "",
+    "options": [
+      "天生就是女孩",
+      "妹妹绪山美波里开发的药",
+      "魔法少女的诅咒",
+      "性别重置手术"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "真寻的妹妹美波里是天才科学家，用自己开发的药把哥哥变成了女孩子。",
+    "src_name": "绪山真寻",
+    "src_url": "https://zh.moegirl.org.cn/绪山真寻",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-7",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "绪山真寻的妹妹叫什么？",
+    "img": "",
+    "options": [
+      "绪山美波里",
+      "绪山真寻",
+      "高槻佳乃",
+      "木下秀吉"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "妹妹绪山美波里（みはり）是让他变成女孩的「元凶」，也是全剧的吐槽担当。",
+    "src_name": "绪山真寻",
+    "src_url": "https://zh.moegirl.org.cn/绪山真寻",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-8",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《笨蛋、测验、召唤兽》里，木下秀吉的官方性别设定是？",
+    "img": "",
+    "options": [
+      "男性",
+      "女性",
+      "「秀吉的性别就是秀吉」",
+      "跨性别女性"
+    ],
+    "answer": [
+      2
+    ],
+    "answer_index": 2,
+    "explanation": "作品里把秀吉的性别单列成「秀吉」，是个被玩了很多年的梗；官方设定上他仍是男性。",
+    "src_name": "木下秀吉",
+    "src_url": "https://zh.moegirl.org.cn/木下秀吉",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-9",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《Fate/Apocrypha》的阿斯托尔福，性别认同是？",
+    "img": "",
+    "options": [
+      "跨性别女性",
+      "男性（女装）",
+      "性别不明",
+      "无性"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "阿斯托尔福是男性，只是外形和打扮偏女性；「伪娘」系角色的典型，不等于跨女。",
+    "src_name": "阿斯托尔福",
+    "src_url": "https://zh.moegirl.org.cn/阿斯托尔福",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-10",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "「伪娘」和「跨女」最关键的区别是？",
+    "img": "",
+    "options": [
+      "穿不穿裙子",
+      "声音高低",
+      "性别认同：伪娘认同男性，跨女认同女性",
+      "年龄大小"
+    ],
+    "answer": [
+      2
+    ],
+    "answer_index": 2,
+    "explanation": "伪娘是性别表达层面的角色类型/梗，跨女是性别认同；把两者混为一谈会抹掉跨女的经验。",
+    "src_name": "晓山瑞希",
+    "src_url": "https://zh.moegirl.org.cn/晓山瑞希",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-11",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《Blend S》里，神崎日照在咖啡店打工时穿的是？",
+    "img": "",
+    "options": [
+      "男装",
+      "女仆装",
+      "校服",
+      "玩偶服"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "日照是男性，为了「可爱」穿女仆装打工，是作品里的招牌伪娘角色。",
+    "src_name": "神崎日照",
+    "src_url": "https://zh.moegirl.org.cn/神崎日照",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "anime-12",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《少女爱上姐姐》的宫小路瑞穗属于哪类角色？",
+    "img": "",
+    "options": [
+      "跨性别女性",
+      "女装男子（伪娘）",
+      "跨性别男性",
+      "无性恋"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "瑞穗是男性，因故转入女子学园并穿女装上学；属于「伪娘」谱系，不是跨女。",
+    "src_name": "宫小路瑞穗",
+    "src_url": "https://zh.moegirl.org.cn/宫小路瑞穗",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-1",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "跨性别骄傲旗从上到下，五条横纹的颜色依次是？",
+    "img": "",
+    "options": [
+      "蓝、粉、白、粉、蓝",
+      "粉、蓝、白、蓝、粉",
+      "红、橙、黄、绿、蓝",
+      "蓝、白、粉、白、蓝"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "1999 年由 Monica Helms 设计的五条纹：两端蓝、往里粉、正中白，蓝粉白粉蓝，对称排列。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-2",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "跨性别骄傲旗正中那条白色，代表的是？",
+    "img": "",
+    "options": [
+      "跨性别男性",
+      "非二元、正在过渡中的人与间性者",
+      "和平与希望",
+      "已经被所有人接纳的人"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "蓝代表出生时被指定为男的人，粉代表出生时被指定为女的人，白留给非二元、过渡中与间性者。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-3",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "跨性别骄傲旗的设计者是？",
+    "img": "",
+    "options": [
+      "Marsha P. Johnson",
+      "Sylvia Rivera",
+      "Monica Helms",
+      "Rachel Crandall"
+    ],
+    "answer": [
+      2
+    ],
+    "answer_index": 2,
+    "explanation": "跨性别女性 Monica Helms 于 1999 年设计，2000 年凤凰城骄傲游行第一次公开出现。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-4",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "跨性别旗为什么做成完全对称的图案？",
+    "img": "",
+    "options": [
+      "因为旗子的尺寸规定必须对称",
+      "正着挂、反着挂都是对的，寓意「怎么走都是对的」",
+      "为了和彩虹旗区分开",
+      "因为对称的旗子更省钱"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "设计师 Monica Helms 的说法：不管从哪一头升起，图案都是正确的——象征怎么绕都是对的路。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-5",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "彩虹旗和跨性别旗的关系是？",
+    "img": "",
+    "options": [
+      "两者是同一面旗的两种叫法",
+      "彩虹旗只代表男同性恋",
+      "跨性别旗是彩虹旗的新版本",
+      "彩虹旗代表整个 LGBTQ+ 社群，跨性别旗是其中单独的一面"
+    ],
+    "answer": [
+      3
+    ],
+    "answer_index": 3,
+    "explanation": "彩虹旗是 1978 年起代表整个 LGBTQ+ 社群的旗；跨性别旗是 1999 年单独设计的，专指跨性别。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-6",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "⚧ 这个符号通常指什么？",
+    "img": "",
+    "options": [
+      "跨性别",
+      "双性恋",
+      "无性恋",
+      "间性"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "⚧（U+26A7）是男 ♂ 与女 ♀ 符号的合体，国际通用为跨性别符号。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-7",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "11 月 20 日是什么日子？",
+    "img": "",
+    "options": [
+      "国际不再恐同日",
+      "跨性别骄傲日",
+      "跨性别追悼日（纪念因暴力与歧视离世的跨性别者）",
+      "跨性别可见日"
+    ],
+    "answer": [
+      2
+    ],
+    "answer_index": 2,
+    "explanation": "1999 年由 Gwendolyn Ann Smith 发起，最初纪念 1998 年遇害的 Rita Hester，后来扩展到所有因暴力与歧视离世的人。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-8",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "圈内说的「糖」一般指什么？",
+    "img": "",
+    "options": [
+      "真正的糖果",
+      "雌激素",
+      "抗雄药",
+      "保健品"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "「吃糖」是圈里对开始、进行激素治疗的代称，糖指的就是雌激素；这个词带点自嘲。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-9",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "很多药娘看到鱼板会会心一笑，原因是？",
+    "img": "",
+    "options": [
+      "圆白鱼板中间那圈粉色螺旋，看着像补",
+      "鱼板是用雌激素做的",
+      "鱼板便宜，是药娘的主食",
+      "鱼板象征雌二醇的血药浓度曲线"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "圆形的白色鱼板中间一圈粉色螺旋，和补（那种小圆片）长得像，慢慢就成了圈里的暗号。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-10",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "圈里说的「药娘」通常指？",
+    "img": "",
+    "options": [
+      "所有喜欢穿女装的人",
+      "卖药的人",
+      "吃药治病的女生",
+      "靠药物做女性化的人，多为跨性别女性"
+    ],
+    "answer": [
+      3
+    ],
+    "answer_index": 3,
+    "explanation": "强调「靠药」，是自述性质的叫法；和女装爱好者不是一回事，也不是所有跨性别女性都接受这个词。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-11",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "MTF 的含义是？",
+    "img": "",
+    "options": [
+      "female-to-male，出生被指定为女、认同为男",
+      "male-to-female，出生被指定为男、认同为女",
+      "跨性别者的伴侣",
+      "双性恋"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "MTF = male-to-female，指出生时被指定为男性、认同为女性的人，也就是跨性别女性。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-12",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "HRT 的含义是？",
+    "img": "",
+    "options": [
+      "高强度训练",
+      "性别重置手术",
+      "激素替代治疗",
+      "心理咨询"
+    ],
+    "answer": [
+      2
+    ],
+    "answer_index": 2,
+    "explanation": "HRT = Hormone Replacement Therapy，激素替代治疗，是跨性别者最常提到的一项医疗内容。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-13",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "圈里说的 deadname 指什么？",
+    "img": "",
+    "options": [
+      "跨性别者不再使用的旧名（弃用名）",
+      "已经去世的人的名字",
+      "网名",
+      "证件上的正式名字"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "deadname 是跨性别者放弃使用的名字；拿它称呼人等于否认对方的性别，属于冒犯。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-14",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "「出柜」指的是？",
+    "img": "",
+    "options": [
+      "被家人发现",
+      "向别人公开自己的性别认同或性取向",
+      "从柜子里走出来",
+      "去做性别重置手术"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "出柜（coming out）是主动向他人公开自己的身份；被家人翻出来、被动暴露不算出柜。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-15",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "「顺性别」（cisgender）指的是？",
+    "img": "",
+    "options": [
+      "顺从别人意见的人",
+      "已经做完手术的跨性别者",
+      "性别认同与出生时被指定的性别一致的人",
+      "跨性别者的伴侣"
+    ],
+    "answer": [
+      2
+    ],
+    "answer_index": 2,
+    "explanation": "顺性别 = 认同与出生指定一致，是「跨性别」的反面；和顺从不顺从没有任何关系。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-16",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "「跨性别」和「异装」（穿异性衣服）的关键区别是？",
+    "img": "",
+    "options": [
+      "两者完全一样",
+      "跨性别一定做手术，异装一定不做",
+      "异装只发生在女性身上",
+      "跨性别说的是性别认同，异装只是穿着上的表达"
+    ],
+    "answer": [
+      3
+    ],
+    "answer_index": 3,
+    "explanation": "性别认同 ≠ 穿着表达：跨性别者可能从不穿「异性」衣服，异装者也完全可能认同自己是顺性别。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-17",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "带粉色螺旋的圆白鱼板，正式名字是？",
+    "img": "",
+    "options": [
+      "鸣门卷（鳴門巻 / narutomaki）",
+      "蒲烧",
+      "鱼豆腐",
+      "蟹棒"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "它是蒲鉾（鱼板）的一种：白色鱼浆卷成圆片、中心带粉色螺旋，切面像漩涡，所以叫鸣门卷。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-18",
+    "cat": "culture",
+    "type": "bool",
+    "prompt": "跨性别骄傲旗正着挂、反着挂都可以，因为图案左右对称。",
+    "img": "",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "五条纹蓝粉白粉蓝本身就是对称的，这也是设计师 Monica Helms 特意安排的寓意。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-19",
+    "cat": "culture",
+    "type": "bool",
+    "prompt": "圈里说「吃糖」，指的就是真的在吃糖果。",
+    "img": "",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "「糖」指雌激素，「吃糖」就是开始或正在进行激素治疗，和糖果没关系。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "culture-20",
+    "cat": "culture",
+    "type": "bool",
+    "prompt": "跨性别就是异装癖，区别只是穿不穿异性衣服。",
+    "img": "",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "answer_index": 1,
+    "explanation": "跨性别说的是性别认同与出生指定不一致，异装只是穿着表达，两者不是一回事。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-1",
+    "cat": "med",
+    "type": "single",
+    "prompt": "口服雌二醇需要经过肝脏首过效应，这主要带来什么影响？",
+    "img": "",
+    "options": [
+      "血栓风险相对更高",
+      "完全不会被吸收",
+      "血药浓度始终平稳",
+      "必须空腹服用"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "口服雌二醇经肝脏首过代谢，会升高凝血因子与甘油三酯，静脉血栓风险高于透皮途径。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-2",
+    "cat": "med",
+    "type": "single",
+    "prompt": "透皮雌二醇（凝胶/贴片）相比口服的主要优势是？",
+    "img": "",
+    "options": [
+      "避开肝脏首过效应，血栓风险更低",
+      "剂量可以随意加大",
+      "完全不需要监测",
+      "效果一定更好"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "透皮给药绕过首过代谢，对凝血因子和血脂的影响更小。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-3",
+    "cat": "med",
+    "type": "single",
+    "prompt": "炔雌醇（EE）与天然雌二醇相比，主要问题是？",
+    "img": "",
+    "options": [
+      "血栓风险更高，不推荐用于跨性别 HRT",
+      "完全没有雌激素作用",
+      "只能注射使用",
+      "不会影响肝功能"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "炔雌醇是合成雌激素，血栓风险显著高于天然雌二醇，常规 HRT 不推荐。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-4",
+    "cat": "med",
+    "type": "single",
+    "prompt": "结合雌激素（如 Premarin）的来源是？",
+    "img": "",
+    "options": [
+      "孕马尿液提取",
+      "植物发酵合成",
+      "人胎盘提取",
+      "化学全合成"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "结合雌激素传统上从孕马尿液中提取，属于混合雌激素制剂。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-5",
+    "cat": "med",
+    "type": "single",
+    "prompt": "雌二醇注射剂（如戊酸雌二醇油针）通常的给药方式是？",
+    "img": "",
+    "options": [
+      "肌肉注射油性溶液",
+      "静脉滴注",
+      "皮下埋植",
+      "口服"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "戊酸雌二醇针剂是油性注射液，一般做肌肉注射，缓释数天到数周。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-6",
+    "cat": "med",
+    "type": "single",
+    "prompt": "血清雌二醇的单位换算，1 pg/mL 约等于？",
+    "img": "",
+    "options": [
+      "3.67 pmol/L",
+      "0.367 pmol/L",
+      "36.7 pmol/L",
+      "367 pmol/L"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "1 pg/mL ≈ 3.671 pmol/L，看报告时要先统一单位再比较。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-7",
+    "cat": "med",
+    "type": "single",
+    "prompt": "口服雌二醇的血药浓度特点是？",
+    "img": "",
+    "options": [
+      "峰值高、谷值低，波动较大",
+      "全天恒定不变",
+      "只在夜间升高",
+      "与剂量无关"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "口服后吸收快、代谢快，峰谷波动明显，这也是医生关注谷值的原因之一。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-8",
+    "cat": "med",
+    "type": "single",
+    "prompt": "雌二醇凝胶涂药后，一般建议怎么处理？",
+    "img": "",
+    "options": [
+      "等药物完全干燥后再接触他人或洗澡",
+      "必须等 24 小时",
+      "涂完立刻洗掉",
+      "涂完立即剧烈运动"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "凝胶需自然干燥，干燥后一般不易污染衣物，也不建议立即清洗。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-9",
+    "cat": "med",
+    "type": "single",
+    "prompt": "雌二醇贴片相比凝胶的特点是？",
+    "img": "",
+    "options": [
+      "释放更平稳，血药浓度波动小",
+      "必须每天更换",
+      "只能贴在大腿",
+      "不能被皮肤吸收"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "贴片通过控释膜持续释放，血药浓度通常比凝胶更平稳。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-10",
+    "cat": "med",
+    "type": "single",
+    "prompt": "雌二醇与孕激素联用，主要目的是？",
+    "img": "",
+    "options": [
+      "保护保留的子宫，降低子宫内膜增生风险",
+      "增强抗雄效果",
+      "帮助长高",
+      "替代抗雄药"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "保留子宫者单用雌激素会增加子宫内膜增生风险，需加用孕激素保护内膜。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-11",
+    "cat": "med",
+    "type": "single",
+    "prompt": "透皮雌二醇的吸收，受下列哪项影响较小？",
+    "img": "",
+    "options": [
+      "肝脏首过代谢",
+      "皮肤吸收面积",
+      "涂抹部位",
+      "个体差异"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "透皮途径绕开肝脏首过代谢，吸收更多受皮肤面积、部位和个体差异影响。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-med-12",
+    "cat": "med",
+    "type": "single",
+    "prompt": "关于雌二醇的「谷值」和「峰值」，下列说法正确的是？",
+    "img": "",
+    "options": [
+      "谷值反映用药间隔内的最低水平，抽血常安排在下次给药前",
+      "峰值越高越好",
+      "两者没有区别",
+      "只有针剂才有谷值"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "谷值更能代表两次给药之间的最低点，是评估剂量是否足够的常用依据。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-1",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "螺内酯属于哪一类药物？",
+    "img": "",
+    "options": [
+      "醛固酮受体拮抗剂，同时有抗雄激素作用",
+      "芳香化酶抑制剂",
+      "GnRH 激动剂",
+      "5α-还原酶抑制剂"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "螺内酯是保钾利尿药，同时阻断雄激素受体，是常用抗雄药之一。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-2",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "服用螺内酯期间，为什么要避免同时补钾？",
+    "img": "",
+    "options": [
+      "螺内酯保钾，联用可能引起高钾血症",
+      "补钾会降低药效",
+      "补钾会导致低钾",
+      "两者会互相抵消"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "螺内酯减少钾排出，再补钾或联用其他保钾药会显著抬高血钾。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-3",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "螺内酯最需要警惕的严重副作用是？",
+    "img": "",
+    "options": [
+      "高钾血症",
+      "低血糖",
+      "骨质疏松",
+      "贫血"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "高钾血症可诱发心律失常，肾功能不全者风险更高。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-4",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "比卡鲁胺用药期间需要重点监测什么？",
+    "img": "",
+    "options": [
+      "肝功能（转氨酶）",
+      "听力",
+      "视力",
+      "血钙"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "比卡鲁胺可能引起转氨酶升高，用药初期尤其要监测肝功能。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-5",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "醋酸环丙孕酮（CPA）的常见给药方式是？",
+    "img": "",
+    "options": [
+      "口服",
+      "静脉注射",
+      "皮下埋植",
+      "雾化吸入"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "CPA 常规为口服片剂，也可用于注射剂型，但跨性别 HRT 以口服为主。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-6",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "GnRH 激动剂刚开始使用时，可能出现什么现象？",
+    "img": "",
+    "options": [
+      "睾酮短暂升高（闪燃）",
+      "立即绝经",
+      "血压骤降",
+      "血糖骤升"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "激动剂先刺激再抑制，初期会出现睾酮一过性升高，即「闪燃」。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-7",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "GnRH 拮抗剂（如地加瑞克）相比激动剂的优势是？",
+    "img": "",
+    "options": [
+      "没有初始闪燃，抑制更快",
+      "价格更便宜",
+      "可以口服",
+      "完全没有副作用"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "拮抗剂直接阻断受体，不需要先经历闪燃期。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-8",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "抗雄治疗期间，血清睾酮一般建议控制在？",
+    "img": "",
+    "options": [
+      "50 ng/dL 以下",
+      "300 ng/dL 以上",
+      "与女性参考范围无关",
+      "只要不高就行"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "女性化治疗通常把睾酮压到女性范围（约 50 ng/dL 以下）。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-9",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "关于抗雄药能否完全抑制睾酮，下列说法正确的是？",
+    "img": "",
+    "options": [
+      "单用抗雄药通常不能完全抑制，常需与雌激素联用",
+      "所有抗雄药都能完全抑制",
+      "抗雄药会永久绝育",
+      "抗雄药可以替代手术"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "螺内酯、比卡鲁胺主要阻断受体，不显著降低睾酮，需与雌激素配合。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-10",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "停用抗雄药后，睾酮水平通常会怎样？",
+    "img": "",
+    "options": [
+      "逐渐回升",
+      "永久为零",
+      "立即翻倍且不可逆",
+      "与用药前无关"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "药物抑制是可逆的，停药后睾酮会逐步恢复到原有水平。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-11",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "螺内酯与哪类药物联用需要特别小心？",
+    "img": "",
+    "options": [
+      "其他保钾利尿药（如依普利酮）",
+      "维生素 C",
+      "布洛芬",
+      "抗组胺药"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "多种保钾药叠加会显著增加高钾血症风险。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-aa-12",
+    "cat": "aa",
+    "type": "single",
+    "prompt": "比卡鲁胺的作用机制是？",
+    "img": "",
+    "options": [
+      "阻断雄激素受体",
+      "抑制睾酮合成",
+      "抑制垂体分泌",
+      "直接破坏睾丸组织"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "比卡鲁胺是非甾体抗雄药，竞争性阻断雄激素受体。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-1",
+    "cat": "test",
+    "type": "single",
+    "prompt": "性激素六项通常不包括下列哪一项？",
+    "img": "",
+    "options": [
+      "甲状腺激素",
+      "雌二醇",
+      "睾酮",
+      "泌乳素"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "性激素六项一般指雌二醇、孕酮、睾酮、泌乳素、LH、FSH，甲状腺激素另查。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-2",
+    "cat": "test",
+    "type": "single",
+    "prompt": "查泌乳素前，哪些行为可能影响结果？",
+    "img": "",
+    "options": [
+      "剧烈运动、情绪激动、乳房刺激",
+      "喝水",
+      "静坐",
+      "穿长袖"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "泌乳素对刺激敏感，抽血前应避免剧烈运动与乳房刺激。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-3",
+    "cat": "test",
+    "type": "single",
+    "prompt": "长期 HRT 者建议定期检查骨密度，主要因为？",
+    "img": "",
+    "options": [
+      "抗雄或雌激素不足都可能影响骨量",
+      "骨密度与激素无关",
+      "只有老年人才需要",
+      "骨密度检查能替代激素检查"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "性激素与骨量密切相关，尤其抗雄单药或长期双低时风险更高。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-4",
+    "cat": "test",
+    "type": "single",
+    "prompt": "肝功能检查通常包括哪些指标？",
+    "img": "",
+    "options": [
+      "ALT、AST、胆红素等",
+      "只有血糖",
+      "只有肌酐",
+      "只有白细胞"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "评估肝细胞损伤与胆红素代谢，是 HRT 用药期间的基础监测项。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-5",
+    "cat": "test",
+    "type": "single",
+    "prompt": "雌激素可能使甲状腺结合球蛋白（TBG）升高，这意味着？",
+    "img": "",
+    "options": [
+      "甲状腺功能结果要结合用药情况解读",
+      "甲状腺会立刻坏死",
+      "必须停用雌激素",
+      "TBG 与甲状腺无关"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "TBG 升高会影响总 T3/T4 的测定值，判读时需考虑用药背景。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-6",
+    "cat": "test",
+    "type": "single",
+    "prompt": "血红蛋白和红细胞压积偏低，可能与什么有关？",
+    "img": "",
+    "options": [
+      "长期睾酮被抑制",
+      "雌激素过量",
+      "喝水太多",
+      "睡眠不足"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "睾酮对红细胞生成有促进作用，长期抑制后可能出现轻度贫血表现。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-7",
+    "cat": "test",
+    "type": "single",
+    "prompt": "凝血功能检查常包括？",
+    "img": "",
+    "options": [
+      "PT、APTT、D-二聚体等",
+      "只有血常规",
+      "只有尿常规",
+      "只有心电图"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "这些指标用于评估凝血状态，是血栓风险监测的一部分。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-8",
+    "cat": "test",
+    "type": "single",
+    "prompt": "检查性激素时，一般需要严格空腹吗？",
+    "img": "",
+    "options": [
+      "通常不需要，按医生要求即可",
+      "必须空腹 24 小时",
+      "必须吃饱",
+      "不能喝水"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "性激素检查一般不受进食影响，具体以就诊机构要求为准。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-9",
+    "cat": "test",
+    "type": "single",
+    "prompt": "服用雌激素期间发现乳房肿块，应该？",
+    "img": "",
+    "options": [
+      "尽快就医检查",
+      "自行停药即可",
+      "继续观察一年",
+      "热敷"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "任何新发肿块都应尽快评估，不要自行判断。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-10",
+    "cat": "test",
+    "type": "single",
+    "prompt": "激素检查结果的参考范围通常按什么区分？",
+    "img": "",
+    "options": [
+      "生理性别与年龄阶段",
+      "身高",
+      "体重",
+      "血型"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "不同性别与年龄段的参考区间不同，判读时要对应正确区间。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-11",
+    "cat": "test",
+    "type": "single",
+    "prompt": "肾功能检查主要看哪些指标？",
+    "img": "",
+    "options": [
+      "肌酐、尿素氮、eGFR 等",
+      "只有血糖",
+      "只有血脂",
+      "只有白细胞"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "肾功能与螺内酯等药物的安全性直接相关。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-test-12",
+    "cat": "test",
+    "type": "single",
+    "prompt": "服用螺内酯期间，血钾和血肌酐建议？",
+    "img": "",
+    "options": [
+      "定期监测",
+      "永远不用查",
+      "只在发烧时查",
+      "查一次就够"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "螺内酯影响钾排泄，定期监测血钾与肾功能是安全用药的前提。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-risk-1",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "吸烟者使用口服雌激素，血栓风险会怎样？",
+    "img": "",
+    "options": [
+      "明显叠加升高",
+      "降低",
+      "不变",
+      "只影响肺部"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "吸烟本身损伤血管内皮，再叠加口服雌激素的首过效应，血栓风险明显升高。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-risk-2",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "有静脉血栓家族史的人，开始 HRT 前建议？",
+    "img": "",
+    "options": [
+      "评估血栓风险，必要时筛查易栓症",
+      "直接加量",
+      "不用管",
+      "只吃阿司匹林"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "家族史是重要风险信号，应先评估再决定用药途径与剂量。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-risk-3",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "长期雌激素暴露与乳腺癌风险的关系是？",
+    "img": "",
+    "options": [
+      "风险随暴露时间延长而增加，需要定期筛查",
+      "完全没有关系",
+      "只会降低风险",
+      "只在男性中发生"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "雌激素暴露时间与乳腺风险相关，定期乳腺检查是必要的。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-risk-4",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "抗雄治疗期间如果不补充雌激素，可能对骨骼造成什么影响？",
+    "img": "",
+    "options": [
+      "骨密度下降",
+      "骨密度升高",
+      "没有影响",
+      "骨骼变长"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "性激素长期双低会加速骨量流失，必要时需监测骨密度。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-risk-5",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "高钾血症最严重的后果是？",
+    "img": "",
+    "options": [
+      "心律失常甚至心脏骤停",
+      "脱发",
+      "近视",
+      "失眠"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "血钾过高会干扰心肌电活动，是螺内酯最危险的并发症之一。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-risk-6",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "有先兆偏头痛的人使用雌激素，需要警惕？",
+    "img": "",
+    "options": [
+      "卒中与血栓风险",
+      "近视",
+      "脱发",
+      "龋齿"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "先兆偏头痛与缺血性卒中风险相关，使用雌激素前应充分评估。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-risk-7",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "长期 HRT 者出现持续情绪低落，应该？",
+    "img": "",
+    "options": [
+      "寻求心理支持并告知医生",
+      "自行加倍用药",
+      "完全停药不告诉任何人",
+      "忽略"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "情绪变化可能与激素、生活压力或抑郁有关，应让医生一起评估，而不是自行加减药。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-risk-8",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "服用 CPA 期间出现严重头痛、视力变化，应该？",
+    "img": "",
+    "options": [
+      "尽快就医，警惕脑膜瘤等风险",
+      "继续观察",
+      "多喝水",
+      "自行减量"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "CPA 与脑膜瘤风险相关，新发神经系统症状需要尽快排查。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-risk-9",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "雌激素引起的体液潴留，对哪类人风险更大？",
+    "img": "",
+    "options": [
+      "心肾功能不全者",
+      "年轻人",
+      "瘦人",
+      "素食者"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "心肾功能不全者对水钠潴留的耐受更差，用药需谨慎监测。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-risk-10",
+    "cat": "risk",
+    "type": "single",
+    "prompt": "HRT 期间出现单侧小腿肿痛，应该？",
+    "img": "",
+    "options": [
+      "尽快就医排查血栓",
+      "按摩热敷",
+      "继续观察",
+      "多走路"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "单侧下肢肿痛是深静脉血栓的典型信号，不能按摩或拖延。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-care-1",
+    "cat": "care",
+    "type": "single",
+    "prompt": "首次就诊 HRT 门诊，通常需要准备？",
+    "img": "",
+    "options": [
+      "既往病史、用药史、家族史与相关检查",
+      "只需要身份证",
+      "什么都不用",
+      "只要带钱"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "完整病史与既往检查能帮助医生评估用药风险与方案。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-care-2",
+    "cat": "care",
+    "type": "single",
+    "prompt": "在中国大陆，HRT 处方通常来自？",
+    "img": "",
+    "options": [
+      "内分泌科、生殖科等有资质的医生",
+      "任何药店店员",
+      "网购平台",
+      "朋友代开"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "HRT 属于医疗行为，应在有资质的医生评估与指导下进行。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-care-3",
+    "cat": "care",
+    "type": "single",
+    "prompt": "性别肯定手术一般要求申请人年满？",
+    "img": "",
+    "options": [
+      "18 岁",
+      "14 岁",
+      "16 岁",
+      "21 岁"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "国内相关管理规范要求手术对象年满 18 岁，并满足其他条件。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-care-4",
+    "cat": "care",
+    "type": "single",
+    "prompt": "手术前通常需要什么评估？",
+    "img": "",
+    "options": [
+      "精神科/心理评估与诊断证明",
+      "体育测试",
+      "驾照",
+      "英语考试"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "手术前需要专业评估，确认性别烦躁与手术意愿的稳定性。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-care-5",
+    "cat": "care",
+    "type": "single",
+    "prompt": "未成年人开始 HRT，通常需要？",
+    "img": "",
+    "options": [
+      "监护人知情同意",
+      "自己决定即可",
+      "学校批准",
+      "居委会批准"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "未成年人的医疗决策通常需要监护人参与与知情同意。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-care-6",
+    "cat": "care",
+    "type": "single",
+    "prompt": "HRT 开始后，复诊频率一般建议？",
+    "img": "",
+    "options": [
+      "按医生要求定期复诊（如 3～6 个月）",
+      "一次开药终身不用复诊",
+      "每天复诊",
+      "只在生病时"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "定期复诊用于评估疗效、调整剂量与监测副作用。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-care-7",
+    "cat": "care",
+    "type": "single",
+    "prompt": "寻找跨性别友善医疗资源，较可靠的做法是？",
+    "img": "",
+    "options": [
+      "参考专业医疗资源汇总与社群口碑",
+      "只看街头小广告",
+      "随机搜索",
+      "相信朋友推荐的偏方"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "有据可查的资源汇总和真实就诊经验比偏方可靠得多。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-care-8",
+    "cat": "care",
+    "type": "single",
+    "prompt": "关于「自行购药、自行加量」，正确的态度是？",
+    "img": "",
+    "options": [
+      "风险高，应在医生指导下用药",
+      "完全可以",
+      "更省钱",
+      "更安全"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "自行用药缺少评估与监测，剂量与药物相互作用都可能出问题。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-care-9",
+    "cat": "care",
+    "type": "single",
+    "prompt": "HRT 的费用通常由谁承担？",
+    "img": "",
+    "options": [
+      "以自费为主，不同地区与保险政策不同",
+      "全部免费",
+      "医保全额报销",
+      "医院承担"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "目前多数情况为自费，具体以当地政策与就诊机构为准。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-care-10",
+    "cat": "care",
+    "type": "single",
+    "prompt": "遇到医疗歧视或不当对待，可以？",
+    "img": "",
+    "options": [
+      "向医院投诉渠道或相关部门反映",
+      "忍气吞声",
+      "放弃就医",
+      "自行用药"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "保留证据并通过正规投诉渠道反映，是更有效的处理方式。",
+    "src_name": "HRT 医疗资源综述",
+    "src_url": "https://mtf.wiki/zh-cn/docs/hrt/overview",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-daily-1",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "嗓音女性化训练的核心是？",
+    "img": "",
+    "options": [
+      "提高音高、调整共鸣与语调",
+      "把声音压低",
+      "大声喊叫",
+      "只练气息"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "嗓音女性化是音高、共鸣位置、语调与节奏的综合调整，不是单纯把声音变细。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-daily-2",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "声带手术能保证声音完全女性化吗？",
+    "img": "",
+    "options": [
+      "不能保证，术后仍需训练，且有风险",
+      "一定能",
+      "完全没有风险",
+      "不需要训练"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "声带手术效果有限且存在风险，通常仍需配合语音训练。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-daily-3",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "激光脱毛为什么要做多次？",
+    "img": "",
+    "options": [
+      "毛发生长周期不同，只有生长期毛囊对激光敏感",
+      "一次就能永久",
+      "激光会再生毛发",
+      "为了多收费"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "毛囊处于不同周期，需要多次治疗才能覆盖大部分生长期毛囊。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-daily-4",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "电解脱毛与激光脱毛的区别是？",
+    "img": "",
+    "options": [
+      "电解逐根破坏毛囊，对浅色毛发也有效",
+      "电解更便宜",
+      "激光适合所有颜色",
+      "两者完全一样"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "激光依赖黑色素，浅色毛发效果差；电解逐根处理，适应范围更广但更慢。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-daily-5",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "剃毛后出现毛囊炎，应该？",
+    "img": "",
+    "options": [
+      "保持清洁、避免刺激，必要时就医",
+      "用力抓挠",
+      "继续频繁剃",
+      "涂酒精"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "毛囊炎需要减少摩擦与刺激，感染明显时应就医。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-daily-6",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "雌激素对皮肤的影响通常是？",
+    "img": "",
+    "options": [
+      "皮脂分泌减少，皮肤可能更细腻",
+      "皮脂分泌大增",
+      "皮肤明显变厚",
+      "完全没有影响"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "雌激素可减少皮脂分泌，但也可能让皮肤更干，需要相应护理。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-daily-7",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "HRT 后脂肪分布变化通常需要多久才能明显？",
+    "img": "",
+    "options": [
+      "数月到数年，因人而异",
+      "一天",
+      "一周",
+      "永远不会变"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "脂肪重新分布是缓慢过程，通常以月、年计，且受体重与遗传影响。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-daily-8",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "长期睡眠不足对情绪和激素的影响是？",
+    "img": "",
+    "options": [
+      "可能加重情绪波动与疲劳",
+      "没有影响",
+      "能提高雌激素",
+      "能替代 HRT"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "睡眠不足会影响内分泌与情绪状态，不能替代正规治疗。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-daily-9",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "力量训练对跨性别女性的意义是？",
+    "img": "",
+    "options": [
+      "有助于体态与健康，但不会改变骨骼性别特征",
+      "能快速缩小骨架",
+      "能替代手术",
+      "完全不需要"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "运动改善体态与健康，但骨骼结构不会因训练而改变。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-daily-10",
+    "cat": "daily",
+    "type": "single",
+    "prompt": "声音训练中「共鸣」指的是？",
+    "img": "",
+    "options": [
+      "声音在口腔、鼻腔、胸腔等部位的振动位置",
+      "音量大小",
+      "语速",
+      "呼吸频率"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "共鸣位置决定音色，是嗓音女性化训练的重要一环。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-slang-1",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「社会性过渡」指的是？",
+    "img": "",
+    "options": [
+      "在生活、称呼、证件等方面以认同性别生活",
+      "只做手术",
+      "只吃药",
+      "只改网名"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "社会性过渡指在生活中以认同的性别身份生活，包括称呼、着装、证件等。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-slang-2",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「医疗性过渡」通常包括？",
+    "img": "",
+    "options": [
+      "HRT、手术等医疗干预",
+      "只改称呼",
+      "只换衣服",
+      "只交朋友"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "医疗性过渡指通过激素治疗、手术等医疗手段进行的过渡。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-slang-3",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「stealth」在跨性别语境中指？",
+    "img": "",
+    "options": [
+      "不向周围公开跨性别身份、以认同性别生活",
+      "隐藏所有社交媒体",
+      "拒绝就医",
+      "冒充他人"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "stealth 指不公开跨性别经历，以认同性别融入生活，是个人选择。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-slang-4",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「被 clock」通常指？",
+    "img": "",
+    "options": [
+      "被别人认出跨性别身份",
+      "被表扬",
+      "被拒绝",
+      "被跟踪"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "clock 指被他人看出跨性别身份，与非自愿暴露有关。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-slang-5",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「非二元」指的是？",
+    "img": "",
+    "options": [
+      "性别认同不在「男/女」二元框架内",
+      "必须是双性恋",
+      "一定是间性人",
+      "只穿中性服装"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "非二元是性别认同的统称，与性取向、生理性别都不是一回事。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-slang-6",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "圈内说「护肝」，通常和什么有关？",
+    "img": "",
+    "options": [
+      "长期服用 CPA 等需要关注肝功能的药",
+      "喝酒",
+      "熬夜",
+      "健身"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "CPA 等药物需要监测肝功能，「护肝」说的是这件事，不是护肝保健品。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-slang-7",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「出柜」的对象通常是？",
+    "img": "",
+    "options": [
+      "家人、朋友、同事等身边的人",
+      "只有医生",
+      "只有网友",
+      "只有自己"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "出柜是向他人公开自己的性别认同或性取向，对象与节奏由自己决定。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-slang-8",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「性别烦躁（GD）」指的是？",
+    "img": "",
+    "options": [
+      "性别认同与出生指派性别不一致带来的痛苦",
+      "讨厌所有性别",
+      "情绪不稳定",
+      "性欲亢进"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "性别烦躁强调的是由此产生的痛苦与不适，而不是身份本身。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-slang-9",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「跨男」指的是？",
+    "img": "",
+    "options": [
+      "出生指派为女性、认同为男性的人",
+      "出生指派为男性、认同为女性的人",
+      "所有跨性别者",
+      "异装者"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "跨男是跨性别男性的简称，与跨女（MtF）相对。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-slang-10",
+    "cat": "slang",
+    "type": "single",
+    "prompt": "「顺性别特权」指的是？",
+    "img": "",
+    "options": [
+      "顺性别者因身份而享有的、跨性别者没有的社会便利",
+      "顺性别者的义务",
+      "一种疾病",
+      "一种法律"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "它描述的是结构性差异，不是对顺性别者个人的指控。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-idea-1",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "WPATH 的 SOC-8 发布于哪一年？",
+    "img": "",
+    "options": [
+      "2022 年",
+      "2011 年",
+      "2018 年",
+      "2025 年"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "SOC-8 于 2022 年发布，是目前跨性别医疗照护的重要参考。",
+    "src_name": "WPATH SOC-8 / ICD-11 公开资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-idea-2",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "ICD-11 于哪一年正式生效？",
+    "img": "",
+    "options": [
+      "2022 年",
+      "2010 年",
+      "2015 年",
+      "2020 年"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "ICD-11 于 2019 年通过、2022 年生效，把性别不一致移出精神障碍章节。",
+    "src_name": "WPATH SOC-8 / ICD-11 公开资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-idea-3",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "DSM-5 中与跨性别相关的诊断名称是？",
+    "img": "",
+    "options": [
+      "性别烦躁（Gender Dysphoria）",
+      "性别认同障碍",
+      "异装癖",
+      "同性恋"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "DSM-5 用「性别烦躁」替代旧称，强调痛苦而非身份本身。",
+    "src_name": "WPATH SOC-8 / ICD-11 公开资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-idea-4",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "「性别肯定激素治疗」的英文缩写是？",
+    "img": "",
+    "options": [
+      "GAHT",
+      "HRT2",
+      "SRS",
+      "FFS"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "GAHT 即 Gender-Affirming Hormone Therapy，也就是常说的 HRT。",
+    "src_name": "WPATH SOC-8 / ICD-11 公开资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-idea-5",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "「生理性别」与「社会性别」的区别是？",
+    "img": "",
+    "options": [
+      "前者指出生指派与生理特征，后者指社会角色与认同",
+      "两者完全相同",
+      "前者指爱好",
+      "后者指血型"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "这两个概念常被混用，区分它们有助于理解性别议题。",
+    "src_name": "WPATH SOC-8 / ICD-11 公开资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-idea-6",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "「性别表达」指的是？",
+    "img": "",
+    "options": [
+      "通过穿着、举止、称呼等表现性别的方式",
+      "染色体",
+      "性取向",
+      "生育能力"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "性别表达是外在呈现，与性别认同和性取向都不是同一件事。",
+    "src_name": "WPATH SOC-8 / ICD-11 公开资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-idea-7",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "「间性（intersex）」指的是？",
+    "img": "",
+    "options": [
+      "出生时性征不符合典型男女二元分类的人",
+      "跨性别者",
+      "同性恋者",
+      "双性恋者"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "间性描述的是生理性征的多样性，与性别认同不同。",
+    "src_name": "WPATH SOC-8 / ICD-11 公开资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-idea-8",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "「去病理化」在跨性别议题中指的是？",
+    "img": "",
+    "options": [
+      "不再把跨性别身份本身视为精神疾病",
+      "取消所有医疗",
+      "禁止 HRT",
+      "否认性别烦躁存在"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "去病理化不等于否定医疗需求，而是把身份本身从疾病名单中移除。",
+    "src_name": "WPATH SOC-8 / ICD-11 公开资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-idea-9",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "「性别不一致」与「性别烦躁」的区别是？",
+    "img": "",
+    "options": [
+      "前者是描述性分类，后者强调由此产生的痛苦",
+      "两者完全相同",
+      "前者是法律",
+      "后者是手术"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "ICD-11 用「性别不一致」描述状态，DSM-5 的「性别烦躁」强调痛苦。",
+    "src_name": "WPATH SOC-8 / ICD-11 公开资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-idea-10",
+    "cat": "idea",
+    "type": "single",
+    "prompt": "「性别肯定手术」的英文常见缩写是？",
+    "img": "",
+    "options": [
+      "GAS/SRS",
+      "HRT",
+      "RLE",
+      "FFS"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "GAS（Gender-Affirming Surgery）与 SRS（Sex Reassignment Surgery）都指这类手术。",
+    "src_name": "WPATH SOC-8 / ICD-11 公开资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-1",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "国际跨性别可见日是哪一天？",
+    "img": "",
+    "options": [
+      "3 月 31 日",
+      "11 月 20 日",
+      "5 月 17 日",
+      "6 月 1 日"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "3 月 31 日是国际跨性别可见日，强调可见度与正面形象。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-2",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "国际不再恐同日（IDAHOT）是哪一天？",
+    "img": "",
+    "options": [
+      "5 月 17 日",
+      "6 月 28 日",
+      "3 月 8 日",
+      "12 月 1 日"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "5 月 17 日纪念世卫组织将同性恋从疾病名单中移除。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-3",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "骄傲月通常在每年的哪个月？",
+    "img": "",
+    "options": [
+      "6 月",
+      "1 月",
+      "9 月",
+      "12 月"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "6 月是骄傲月，源自 1969 年石墙事件后的纪念活动。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-4",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "跨性别旗的蓝色与粉色分别代表？",
+    "img": "",
+    "options": [
+      "传统上分别对应男孩与女孩",
+      "天空与花朵",
+      "医疗与法律",
+      "过去与未来"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "蓝粉对应传统性别色彩，白色居中代表非二元、过渡与间性者。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-5",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "石墙事件发生在哪一年？",
+    "img": "",
+    "options": [
+      "1969 年",
+      "1959 年",
+      "1979 年",
+      "1989 年"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "1969 年纽约石墙酒吧事件常被视为现代骄傲运动的起点。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-6",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "「跨性别骄傲」与「同志骄傲」的关系是？",
+    "img": "",
+    "options": [
+      "跨性别骄傲是更广泛 LGBTQ+ 骄傲的一部分，也有独立纪念日",
+      "完全无关",
+      "互相排斥",
+      "只在中国存在"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "跨性别群体有自己的纪念日与旗帜，同时也属于更广泛的骄傲运动。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-7",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "「T 家族」在中文社群里常用来指？",
+    "img": "",
+    "options": [
+      "跨性别群体（Trans）",
+      "一个乐队",
+      "一家医院",
+      "一座城市"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "T 家族是中文社群对跨性别群体的亲切称呼。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-8",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "跨性别旗的设计者 Monica Helms 本人是？",
+    "img": "",
+    "options": [
+      "跨性别女性",
+      "跨性别男性",
+      "顺性别女性",
+      "顺性别男性"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "Monica Helms 是跨性别女性，1999 年设计了这面旗。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-9",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "最初的彩虹骄傲旗（1978 年）设计者是？",
+    "img": "",
+    "options": [
+      "Gilbert Baker",
+      "Monica Helms",
+      "Marsha P. Johnson",
+      "Harvey Milk"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "Gilbert Baker 设计了最初的八色彩虹旗，后来简化为六色。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-10",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "「跨性别可见度」为什么重要？",
+    "img": "",
+    "options": [
+      "让跨性别者被看见、减少污名与误解",
+      "为了商业利益",
+      "为了吸引流量",
+      "没有意义"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "可见度有助于减少偏见，但也要尊重每个人公开身份的选择。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-11",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "「顺性别」一词的英文是？",
+    "img": "",
+    "options": [
+      "cisgender",
+      "transgender",
+      "nonbinary",
+      "intersex"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "cisgender 指性别认同与出生指派性别一致。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-culture-12",
+    "cat": "culture",
+    "type": "single",
+    "prompt": "「性别认同」与「性取向」的区别是？",
+    "img": "",
+    "options": [
+      "前者是「我是谁」，后者是「我被谁吸引」",
+      "两者相同",
+      "前者指爱好",
+      "后者指身高"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "性别认同与性取向是两个独立维度，不能混为一谈。",
+    "src_name": "跨性别文化常识",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-anime-1",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《海月姬》中的鲤渊藏之介，属于哪类角色？",
+    "img": "",
+    "options": [
+      "喜欢女装的男性（异装），并非跨性别女性",
+      "跨性别女性",
+      "跨性别男性",
+      "非二元"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "藏之介认同自己是男性，只是喜欢女装，属于异装而非跨性别。",
+    "src_name": "公开作品资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-anime-2",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《少女革命》中天上欧蒂娜的主要设定是？",
+    "img": "",
+    "options": [
+      "女扮男装、挑战性别秩序",
+      "跨性别男性",
+      "异装男性",
+      "普通女生"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "欧蒂娜以男装示人并挑战「王子」叙事，属于性别表达的探索。",
+    "src_name": "公开作品资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-anime-3",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《月刊少女野崎君》中鹿岛游的设定是？",
+    "img": "",
+    "options": [
+      "女扮男装、被女生追捧",
+      "跨性别男性",
+      "男扮女装",
+      "无性别"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "鹿岛游是女性，以帅气形象示人，属于女扮男装的角色。",
+    "src_name": "公开作品资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-anime-4",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《银魂》中柳生九兵卫的性别设定是？",
+    "img": "",
+    "options": [
+      "女性，但从小被当男孩培养",
+      "跨性别男性",
+      "男性",
+      "非二元"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "九兵卫是女性，因家族原因被当作男孩培养，性别表达与认同是两回事。",
+    "src_name": "公开作品资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-anime-5",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《凡尔赛玫瑰》中奥斯卡的设定是？",
+    "img": "",
+    "options": [
+      "女性，被当作男性继承人培养",
+      "跨性别男性",
+      "男性",
+      "异装男性"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "奥斯卡是女性，被当作男性培养，属于性别角色与表达议题。",
+    "src_name": "公开作品资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-anime-6",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《放浪男孩》主要讲述的是？",
+    "img": "",
+    "options": [
+      "两位少年对性别认同与性别表达的探索",
+      "恋爱喜剧",
+      "机甲战斗",
+      "体育竞技"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "作品细腻描写了二鸟修一与高槻佳乃在性别认同与表达上的探索。",
+    "src_name": "公开作品资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-anime-7",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "《放浪男孩》作者志村贵子还创作了哪部涉及性别议题的作品？",
+    "img": "",
+    "options": [
+      "《青之花》",
+      "《火影忍者》",
+      "《海贼王》",
+      "《龙珠》"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "志村贵子的《青之花》以百合关系与身份探索著称。",
+    "src_name": "公开作品资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  },
+  {
+    "legacy_id": "x-anime-8",
+    "cat": "anime",
+    "type": "single",
+    "prompt": "「性转」题材在二次元中通常指？",
+    "img": "",
+    "options": [
+      "角色性别发生转换的设定",
+      "角色换装",
+      "角色变老",
+      "角色变小"
+    ],
+    "answer": [
+      0
+    ],
+    "answer_index": 0,
+    "explanation": "性转（TS）是虚构设定，与现实中的跨性别经历不能简单等同。",
+    "src_name": "公开作品资料",
+    "src_url": "",
+    "score": 1,
+    "weight": 1,
+    "gate_kind": "optional"
+  }
+]
