@@ -30,6 +30,24 @@ let cachedToken: string | null = null;
 let cachedIdentity: TokenIdentity | null = null;
 let tokenGeneration = 0;
 let inflightRefresh: Promise<string> | null = null;
+const sessionExpiredListeners = new Set<() => void>();
+
+export function onClientSessionExpired(listener: () => void): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
+function notifyClientSessionExpired() {
+  for (const listener of sessionExpiredListeners) {
+    try {
+      listener();
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
 
 export function setClientAccessToken(
   token: string | null,
@@ -93,6 +111,7 @@ async function refreshSessionToken(force = false): Promise<string> {
       typeof nextSessionId !== "string"
     ) {
       clearClientAccessToken();
+      notifyClientSessionExpired();
       throw new ApiClientError(401, "sign_in_required", "登录状态已过期，请重新登录");
     }
     if (

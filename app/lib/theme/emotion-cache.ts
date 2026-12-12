@@ -36,11 +36,11 @@ export function getEmotionCache(): EmotionCache {
  * 极小首屏预绘制脚本（置于 <head> 中，约 700 字节）：
  * 1. 在浏览器首次绘制前读取 localStorage / 系统深浅色偏好，立刻把 <html> 背景色与 color-scheme
  *    设为当前用户真实主题底色（杜绝深色主题白屏闪屏与默认主题突变）；
- *    手机/套壳环境（UA 含 Android / MtfInlandsAndroid 等）无本地偏好时默认 mtf-night 深色。；
+ *    手机/套壳环境（UA 含 Android / MtfInlandsAndroid 等）无本地偏好时默认 mtf-night 深色；
  * 2. 在 <html> 挂上 data-ssr-hydrating="1"，配合 ssr-base.css 暂时隐藏未注样式的 body
  *    （杜绝图二的无样式 FOUC 裸奔画面）；
  * 3. 客户端 WorkspaceThemeProvider 完成真实主题样式同步注入后，立刻移除该标记并一次性呈现完整页面；
- *    同时内置 3 秒兜底释放，禁用 JS 时脚本不执行也不会锁死页面。
+ *    同时内置 10 秒兜底释放，禁用 JS 时脚本不执行也不会锁死页面。
  */
 export const THEME_PREPAINT_SCRIPT = (() => {
   const paletteMap: Record<string, [string, "l" | "d"]> = {};
@@ -48,5 +48,5 @@ export const THEME_PREPAINT_SCRIPT = (() => {
     paletteMap[theme.id] = [theme.paper, theme.mode === "dark" ? "d" : "l"];
   }
   const mapJson = JSON.stringify(paletteMap);
-  return `(function(){var d=document.documentElement,m=${mapJson},k="";try{k=localStorage.getItem("tr-theme")||"";if(!k){var g=localStorage.getItem("inlands:theme-mode");if(g==="dark")k="github-dark";else if(g==="light")k="github-light";}}catch(e){}if(!k||k==="auto"||!m[k]){var mobile=/MtfInlandsAndroid|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||"");k=mobile?"mtf-night":(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"github-dark":"github-light");}var p=m[k]||["#f6f8fa","l"];d.style.backgroundColor=p[0];d.style.colorScheme=p[1]==="d"?"dark":"light";d.setAttribute("data-ssr-hydrating","1");window.__inlandsRevealTimer=setTimeout(function(){d.removeAttribute("data-ssr-hydrating");},3000);})();`;
+  return `(function(){var d=document.documentElement,m=${mapJson},k="";try{k=localStorage.getItem("tr-theme")||"";if(!k){var g=localStorage.getItem("inlands:theme-mode");if(g==="dark")k="github-dark";else if(g==="light")k="github-light";}}catch(e){}if(k==="auto"){k=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"github-dark":"github-light";}else if(!k||!m[k]){k=/MtfInlandsAndroid|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||"")?"mtf-night":"mtf";}var p=m[k]||["#ffffff","l"];d.style.backgroundColor=p[0];d.style.colorScheme=p[1]==="d"?"dark":"light";d.setAttribute("data-ssr-hydrating","1");window.__inlandsRevealTimer=setTimeout(function(){d.removeAttribute("data-ssr-hydrating");},10000);})();`;
 })();

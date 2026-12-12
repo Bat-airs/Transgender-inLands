@@ -1,4 +1,4 @@
-import { ensureClientAccessToken } from "./api";
+import { ApiClientError, ensureClientAccessToken } from "./api";
 
 export type SSEConnectionState = "connecting" | "connected" | "reconnecting";
 
@@ -119,7 +119,11 @@ export function subscribeBackendSSE(
       if (!closed) {
         scheduleReconnect();
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiClientError && err.code === "sign_in_required") {
+        closed = true;
+        return;
+      }
       if (!closed) {
         scheduleReconnect();
       }

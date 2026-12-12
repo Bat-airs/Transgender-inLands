@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
+	"github.com/luminet2023/transgender-inlands/backend/internal/domain/notifications"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
 )
@@ -713,6 +714,20 @@ func (h *Handler) SubmitGate(c *gin.Context) {
 			roles = snap.Roles
 			permissions = snap.Permissions
 		}
+	}
+
+	if passed && h.Notif != nil {
+		_, _ = h.Notif.Create(ctx, notifications.CreateInput{
+			UserID:     userID,
+			Category:   notifications.CategorySystem,
+			EventType:  "gate_passed",
+			Title:      "欢迎成为群岛正式成员",
+			Body:       fmt.Sprintf("你已以 %d / %d 分通过准入答题，已解锁广场发帖、漂流瓶、私信与资料编辑权限。", score, maxScore),
+			Link:       "/account",
+			TargetType: "quiz_attempt",
+			TargetID:   body.AttemptID,
+			AllowSelf:  true,
+		})
 	}
 
 	httpx.NoStore(c)

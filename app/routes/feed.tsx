@@ -48,6 +48,7 @@ import FormatListBulletedRoundedIcon from "@mui/icons-material/FormatListBullete
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import TagRoundedIcon from "@mui/icons-material/TagRounded";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
+import AlternateEmailRoundedIcon from "@mui/icons-material/AlternateEmailRounded";
 import { getServerSession } from "~/lib/server/auth.server";
 import { backendServerGet } from "~/lib/server/inlands-gateway.server";
 import { hasPermission, RBAC_PERMS } from "~/lib/contracts/rbac";
@@ -55,6 +56,10 @@ import { ApiClientError, backendRequest, backendUploadFile } from "~/lib/client/
 import { useAppSession } from "~/lib/client/session-context";
 import { AdaptiveDialog } from "~/components/AdaptiveDialog";
 import { MarkdownView } from "~/components/MarkdownView";
+import {
+  MentionSuggestPopper,
+  useMentionAutocomplete,
+} from "~/components/MentionAutocomplete";
 import { PostEngagementActions } from "~/components/PostEngagementActions";
 import { PostMenuAndReport } from "~/components/PostMenuAndReport";
 import {
@@ -142,6 +147,19 @@ export default function FeedPage() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const bodyInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const bodyAnchorRef = useRef<HTMLDivElement | null>(null);
+
+  const postMentionAC = useMentionAutocomplete({
+    value: body,
+    onChange: (next) => {
+      setBody(next);
+      if (fieldErrors.body) {
+        setFieldErrors((prev) => ({ ...prev, body: "" }));
+      }
+    },
+    inputRef: bodyInputRef,
+    enabled: Boolean(session && composerOpen && editorTab === "edit"),
+  });
 
   // 自动保存竞态保护与脏快照追踪
   const editingDraftIdRef = useRef<string | null>(null);
@@ -1133,6 +1151,15 @@ export default function FeedPage() {
                         <FormatListBulletedRoundedIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
+                    <Tooltip title="提及成员 (@)">
+                      <IconButton
+                        size="small"
+                        aria-label="提及成员"
+                        onClick={postMentionAC.triggerAtCaret}
+                      >
+                        <AlternateEmailRoundedIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
                   </>
                 )}
                 <Tooltip title="上传图片（PNG/JPG/WebP/GIF，单张 ≤ 5MB）">
@@ -1166,28 +1193,50 @@ export default function FeedPage() {
             </Stack>
 
             {editorTab === "edit" ? (
-              <TextField
-                inputRef={bodyInputRef}
-                placeholder="支持 Markdown 语法（标题、加粗、列表、引用、代码块、链接）…"
-                multiline
-                minRows={6}
-                maxRows={14}
-                value={body}
-                onChange={(e) => {
-                  setBody(e.target.value);
-                  if (fieldErrors.body) {
-                    setFieldErrors((prev) => ({ ...prev, body: "" }));
-                  }
-                }}
-                fullWidth
-                variant="standard"
-                slotProps={{
-                  input: {
-                    disableUnderline: true,
-                    sx: { px: 2, py: 1.5, fontSize: "0.94rem", lineHeight: 1.65 },
-                  },
-                }}
-              />
+              <Box ref={bodyAnchorRef}>
+                <TextField
+                  inputRef={bodyInputRef}
+                  placeholder="支持 Markdown 语法（标题、加粗、列表、引用、代码块、链接），输入 @ 可提及成员…"
+                  multiline
+                  minRows={6}
+                  maxRows={14}
+                  value={body}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setBody(v);
+                    if (fieldErrors.body) {
+                      setFieldErrors((prev) => ({ ...prev, body: "" }));
+                    }
+                    postMentionAC.syncFromInput(v, e.target.selectionStart);
+                  }}
+                  onKeyUp={(e) => {
+                    const target = e.target as HTMLTextAreaElement;
+                    postMentionAC.syncFromInput(target.value, target.selectionStart);
+                  }}
+                  onClick={(e) => {
+                    const target = e.target as HTMLTextAreaElement;
+                    postMentionAC.syncFromInput(target.value, target.selectionStart);
+                  }}
+                  onKeyDown={postMentionAC.handleKeyDown}
+                  onBlur={postMentionAC.close}
+                  fullWidth
+                  variant="standard"
+                  slotProps={{
+                    input: {
+                      disableUnderline: true,
+                      sx: { px: 2, py: 1.5, fontSize: "0.94rem", lineHeight: 1.65 },
+                    },
+                  }}
+                />
+                <MentionSuggestPopper
+                  open={postMentionAC.open}
+                  anchorEl={bodyAnchorRef.current}
+                  users={postMentionAC.users}
+                  loading={postMentionAC.loading}
+                  activeIndex={postMentionAC.activeIndex}
+                  onSelect={postMentionAC.selectUser}
+                />
+              </Box>
             ) : (
               <Box sx={{ p: 2, minHeight: 120 }}>
                 {body.trim() ? (

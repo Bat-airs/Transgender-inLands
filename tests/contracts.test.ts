@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { MarkdownView } from "~/components/MarkdownView";
 import { CacheProvider } from "@emotion/react";
 import { Box, Button, CssBaseline, GlobalStyles, ThemeProvider, Typography } from "@mui/material";
 import { createServerEmotionCache, THEME_PREPAINT_SCRIPT } from "~/lib/theme/emotion-cache";
@@ -19,6 +21,11 @@ import {
 } from "~/lib/server/project-api-token.server";
 import { classifyBackendRoute } from "~/routes/backend-api.$";
 import {
+  findActiveMention,
+  insertMentionToken,
+  linkifyMarkdownMentions,
+} from "~/components/MentionAutocomplete";
+import {
   backendRequest,
   clearClientAccessToken,
   setClientAccessToken,
@@ -30,12 +37,32 @@ import { hasOidcClientRole } from "~/lib/server/auth.server";
 import { createWorkspaceTheme } from "~/lib/theme/create-theme";
 import {
   COLOR_THEMES,
+  DEFAULT_THEME_PREFERENCES,
   GEOMETRIES,
   SKINS,
   STYLE_COMBOS,
   SURFACES,
   resolveColorTheme,
 } from "~/lib/theme/presets";
+
+it("renders mentions and inline formatting alongside image attributes", () => {
+  const uid = createProjectIdentifier("user");
+  const html = renderToString(
+    React.createElement(MemoryRouter, null,
+      React.createElement(MarkdownView, {
+        content: "![图](/image.png){w=120} @Luminet `code` **bold** ~~old~~ *italic*",
+        mentions: [{ token: "Luminet", user_id: uid, handle: "Luminet", display_name: "Luminet" }],
+      }),
+    ),
+  );
+  expect(html).toContain('src="/image.png"');
+  expect(html).toContain(`href="/u/${uid}"`);
+  expect(html).toContain("@Luminet</a>");
+  expect(html).toContain("code</code>");
+  expect(html).toContain("bold</strong>");
+  expect(html).toContain("old</del>");
+  expect(html).toContain("italic</em>");
+});
 
 describe("Prefix Registry & Public Identifiers", () => {
   it("accepts registered prefix identifiers and rejects malformed ones", () => {
@@ -172,6 +199,93 @@ describe("Project HS256 JWT & Route Classifier", () => {
     expect(classifyBackendRoute(["posts", pid, "like"], "POST")).toEqual({
       scope: "posts:write",
       path: `posts/${pid}/like`,
+    });
+    expect(classifyBackendRoute(["posts", pid, "comments", cid, "like"], "POST")).toEqual({
+      scope: "posts:write",
+      path: `posts/${pid}/comments/${cid}/like`,
+    });
+    expect(classifyBackendRoute(["posts", pid, "comments", cid, "like"], "DELETE")).toEqual({
+      scope: "posts:write",
+      path: `posts/${pid}/comments/${cid}/like`,
+    });
+    expect(classifyBackendRoute(["posts", pid, "comments", "bad_id", "like"], "POST")).toBeNull();
+    expect(classifyBackendRoute(["users", "mentions"], "GET")).toEqual({
+      scope: "profiles:read",
+      path: "users/mentions",
+    });
+
+    const tktId = createProjectIdentifier("tkt");
+    expect(classifyBackendRoute(["tickets", tktId, "close"], "POST")).toEqual({
+      scope: "tickets:write",
+      path: `tickets/${tktId}/close`,
+    });
+    expect(classifyBackendRoute(["tickets", "bad_id", "close"], "POST")).toBeNull();
+
+    const archiveConvId = createProjectIdentifier("conv");
+    expect(classifyBackendRoute(["chat", "conversations", archiveConvId, "archive"], "POST")).toEqual({
+      scope: "chat:write",
+      path: `chat/conversations/${archiveConvId}/archive`,
+    });
+    expect(classifyBackendRoute(["chat", "conversations", archiveConvId, "archive"], "DELETE")).toEqual({
+      scope: "chat:write",
+      path: `chat/conversations/${archiveConvId}/archive`,
+    });
+    expect(classifyBackendRoute(["chat", "conversations", archiveConvId], "DELETE")).toEqual({
+      scope: "chat:write",
+      path: `chat/conversations/${archiveConvId}`,
+    });
+    expect(classifyBackendRoute(["chat", "conversations", "bad_id"], "DELETE")).toBeNull();
+    expect(classifyBackendRoute(["chat", "conversations", "bad_id", "archive"], "POST")).toBeNull();
+
+    const m = findActiveMention("你好 @Lum", 7);
+    expect(m).toEqual({ start: 3, end: 7, query: "Lum" });
+    expect(findActiveMention("test@example.com", 10)).toBeNull();
+    expect(insertMentionToken("你好 @Lum", m!, "Luminet2023")).toEqual({
+      nextText: "你好 @Luminet2023 ",
+      nextCaret: 16,
+    });
+    expect(
+      linkifyMarkdownMentions("找 @Luminet2023 看 `@Luminet2023`", [
+        { token: "Luminet2023", user_id: uid, handle: "Luminet2023", display_name: "Luminet" },
+      ]),
+    ).toBe(`找 [@Luminet2023](/u/${uid}) 看 \`@Luminet2023\``);
+
+    const nid = createProjectIdentifier("noti");
+    expect(isProjectIdentifier(nid, "noti")).toBe(true);
+    expect(isProjectIdentifier(nid, "post")).toBe(false);
+    expect(classifyBackendRoute(["notifications"], "GET")).toEqual({
+      scope: "profiles:read",
+      path: "notifications",
+    });
+    expect(classifyBackendRoute(["notifications", "unread-count"], "GET")).toEqual({
+      scope: "profiles:read",
+      path: "notifications/unread-count",
+    });
+    expect(classifyBackendRoute(["notifications", "events"], "GET")).toEqual({
+      scope: "profiles:read",
+      path: "notifications/events",
+      sseStream: true,
+    });
+    expect(classifyBackendRoute(["notifications", nid, "read"], "POST")).toEqual({
+      scope: "profiles:write",
+      path: `notifications/${nid}/read`,
+    });
+    expect(classifyBackendRoute(["notifications", "12345", "read"], "POST")).toBeNull();
+    expect(classifyBackendRoute(["notifications", "read-all"], "POST")).toEqual({
+      scope: "profiles:write",
+      path: "notifications/read-all",
+    });
+    expect(classifyBackendRoute(["notifications", nid], "DELETE")).toEqual({
+      scope: "profiles:write",
+      path: `notifications/${nid}`,
+    });
+    expect(classifyBackendRoute(["notifications", "read"], "DELETE")).toEqual({
+      scope: "profiles:write",
+      path: "notifications/read",
+    });
+    expect(classifyBackendRoute(["admin", "notifications"], "POST")).toEqual({
+      scope: "admin:write",
+      path: "admin/notifications",
     });
     expect(classifyBackendRoute(["posts", pid, "like"], "DELETE")).toEqual({
       scope: "posts:write",
@@ -459,6 +573,10 @@ describe("MUI Theme System (per-theme radius + composable surface x geometry)", 
     expect(SURFACES).toHaveLength(6);
     expect(GEOMETRIES).toHaveLength(5);
     expect(STYLE_COMBOS).toHaveLength(6);
+
+    expect(DEFAULT_THEME_PREFERENCES.colorTheme).toBe("mtf");
+    expect(DEFAULT_THEME_PREFERENCES.surface).toBe("glass");
+    expect(DEFAULT_THEME_PREFERENCES.geometry).toBe("flat");
 
     expect(resolveColorTheme("auto", false).id).toBe("github-light");
     expect(resolveColorTheme("auto", true).id).toBe("github-dark");

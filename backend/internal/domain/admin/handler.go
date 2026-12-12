@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -11,15 +12,22 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
 	"github.com/luminet2023/transgender-inlands/backend/internal/coinexpr"
+	"github.com/luminet2023/transgender-inlands/backend/internal/domain/notifications"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
 	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
 
+type ChatPublisher interface {
+	Publish(ctx context.Context, targetUserIDs []string, event string, payload any)
+}
+
 type Handler struct {
-	Store *store.Store
-	RBAC  *rbac.Service
+	Store   *store.Store
+	RBAC    *rbac.Service
+	Notif   *notifications.Service
+	ChatHub ChatPublisher
 }
 
 func nsPtr(ns sql.NullString) *string {
@@ -379,8 +387,11 @@ func (h *Handler) HandleReport(c *gin.Context) {
 func (h *Handler) ListTickets(c *gin.Context) {
 	ctx := c.Request.Context()
 	rows, err := h.Store.DB.QueryContext(ctx,
-		`SELECT t.ticket_id, t.user_id, u.display_name, u.name, t.subject, t.status, t.created_at, t.updated_at,
-		        (SELECT m.body FROM ticket_messages m WHERE m.ticket_id = t.ticket_id ORDER BY m.created_at DESC LIMIT 1) AS last_body
+		`SELECT t.ticket_id, COALESCE(t.conv_id, ''), t.user_id, u.display_name, u.name, t.subject, t.status, t.created_at, t.updated_at,
+		        COALESCE(
+		          (SELECT cm.body FROM chat_messages cm WHERE cm.conv_id = t.conv_id AND cm.recalled = 0 ORDER BY cm.created_at DESC, cm.msg_id DESC LIMIT 1),
+		          (SELECT m.body FROM ticket_messages m WHERE m.ticket_id = t.ticket_id ORDER BY m.created_at DESC LIMIT 1)
+		        ) AS last_body
 		 FROM tickets t
 		 LEFT JOIN users u ON u.user_id = t.user_id
 		 ORDER BY CASE t.status WHEN 'open' THEN 0 ELSE 1 END, t.updated_at DESC LIMIT 100`,
@@ -392,16 +403,17 @@ func (h *Handler) ListTickets(c *gin.Context) {
 	defer rows.Close()
 	items := make([]gin.H, 0)
 	for rows.Next() {
-		var tid, uid, subject, st string
+		var tid, convID, uid, subject, st string
 		var dname, uname, lastBody sql.NullString
 		var createdAt, updatedAt int64
-		if err := rows.Scan(&tid, &uid, &dname, &uname, &subject, &st, &createdAt, &updatedAt, &lastBody); err == nil {
+		if err := rows.Scan(&tid, &convID, &uid, &dname, &uname, &subject, &st, &createdAt, &updatedAt, &lastBody); err == nil {
 			author := nsPtr(dname)
 			if author == nil {
 				author = nsPtr(uname)
 			}
 			items = append(items, gin.H{
 				"ticket_id":   tid,
+				"conv_id":     convID,
 				"user_id":     uid,
 				"author_name": author,
 				"subject":     subject,
@@ -442,26 +454,99 @@ func (h *Handler) ReplyTicket(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	var exists int
-	if err := h.Store.DB.QueryRowContext(ctx, `SELECT 1 FROM tickets WHERE ticket_id = ?`, ticketID).Scan(&exists); err != nil {
+	var ticketOwner, ticketSubject, convID string
+	if err := h.Store.DB.QueryRowContext(ctx, `SELECT user_id, subject, COALESCE(conv_id, '') FROM tickets WHERE ticket_id = ?`, ticketID).Scan(&ticketOwner, &ticketSubject, &convID); err != nil {
 		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
 		return
 	}
 	now := time.Now().Unix()
+	var chatMsgID string
 	if body != "" {
 		_, _ = h.Store.DB.ExecContext(ctx,
 			`INSERT INTO ticket_messages (msg_id, ticket_id, sender_user_id, is_admin, body, created_at) VALUES (?, ?, ?, 1, ?, ?)`,
-			id.MustNew(id.Msg), ticketID, actorID, body, now,
+			id.MustNew(id.Tmsg), ticketID, actorID, body, now,
 		)
+		if convID != "" {
+			chatMsgID = id.MustNew(id.Msg)
+			_, _ = h.Store.DB.ExecContext(ctx,
+				`INSERT IGNORE INTO chat_members (conv_id, user_id, role, last_read_at, joined_at) VALUES (?, ?, 'admin', ?, ?)`,
+				convID, actorID, now, now,
+			)
+			_, _ = h.Store.DB.ExecContext(ctx,
+				`INSERT INTO chat_messages (msg_id, conv_id, sender_user_id, body, created_at) VALUES (?, ?, ?, ?, ?)`,
+				chatMsgID, convID, actorID, body, now,
+			)
+			_, _ = h.Store.DB.ExecContext(ctx, `UPDATE conversations SET updated_at = ? WHERE conv_id = ?`, now, convID)
+		}
 	}
 	nextStatus := "open"
 	if req.Close {
 		nextStatus = "closed"
 	}
 	_, _ = h.Store.DB.ExecContext(ctx, `UPDATE tickets SET status = ?, updated_at = ? WHERE ticket_id = ?`, nextStatus, now, ticketID)
+	if convID != "" && h.ChatHub != nil {
+		memberIDs := []string{ticketOwner, actorID}
+		if mRows, err := h.Store.DB.QueryContext(ctx, `SELECT user_id FROM chat_members WHERE conv_id = ?`, convID); err == nil {
+			for mRows.Next() {
+				var mid string
+				if err := mRows.Scan(&mid); err == nil && mid != "" {
+					memberIDs = append(memberIDs, mid)
+				}
+			}
+			_ = mRows.Close()
+		}
+		if chatMsgID != "" {
+			var dname, uname, avatar sql.NullString
+			_ = h.Store.DB.QueryRowContext(ctx, `SELECT display_name, name, avatar FROM users WHERE user_id = ?`, actorID).Scan(&dname, &uname, &avatar)
+			sname := nsPtr(dname)
+			if sname == nil {
+				sname = nsPtr(uname)
+			}
+			h.ChatHub.Publish(ctx, memberIDs, "message.created", gin.H{
+				"msg_id":            chatMsgID,
+				"conv_id":           convID,
+				"sender_user_id":    actorID,
+				"sender_name":       sname,
+				"sender_avatar":     nsPtr(avatar),
+				"sender_is_support": actorID != ticketOwner,
+				"body":              body,
+				"created_at":        now,
+			})
+		}
+		if req.Close {
+			h.ChatHub.Publish(ctx, memberIDs, "ticket.updated", gin.H{
+				"ticket_id":  ticketID,
+				"conv_id":    convID,
+				"status":     nextStatus,
+				"updated_at": now,
+			})
+		}
+	}
 	h.Store.Audit(ctx, actorID, "admin_ticket_reply", ticketID)
+	if h.Notif != nil && ticketOwner != "" {
+		msgBody := body
+		if msgBody == "" {
+			msgBody = "管理员已关闭该工单。"
+		}
+		targetLink := "/tickets"
+		if convID != "" {
+			targetLink = "/chat?conv=" + convID
+		}
+		_, _ = h.Notif.Create(ctx, notifications.CreateInput{
+			UserID:      ticketOwner,
+			ActorUserID: actorID,
+			Category:    notifications.CategorySystem,
+			EventType:   "ticket_reply",
+			Title:       "你的工单《" + strings.TrimSpace(ticketSubject) + "》有新回复",
+			Body:        msgBody,
+			Link:        targetLink,
+			TargetType:  "ticket",
+			TargetID:    ticketID,
+			AllowSelf:   true,
+		})
+	}
 	httpx.NoStore(c)
-	c.JSON(http.StatusOK, gin.H{"ticket_id": ticketID, "status": nextStatus})
+	c.JSON(http.StatusOK, gin.H{"ticket_id": ticketID, "conv_id": convID, "status": nextStatus})
 }
 
 // GET /backend-api/admin/config (admin:read)
@@ -691,6 +776,21 @@ func (h *Handler) SetUserRoles(c *gin.Context) {
 	if err != nil {
 		httpx.SendDetailError(c, http.StatusForbidden, err.Error())
 		return
+	}
+
+	if h.Notif != nil {
+		_, _ = h.Notif.Create(c.Request.Context(), notifications.CreateInput{
+			UserID:      targetID,
+			ActorUserID: auth.UserID(c),
+			Category:    notifications.CategorySystem,
+			EventType:   "role_updated",
+			Title:       "你的账号角色权限已更新",
+			Body:        "当前角色：" + strings.Join(snap.Roles, "、"),
+			Link:        "/account",
+			TargetType:  "user",
+			TargetID:    targetID,
+			AllowSelf:   true,
+		})
 	}
 
 	httpx.NoStore(c)

@@ -194,8 +194,8 @@ CREATE TABLE IF NOT EXISTS reports (
 
 CREATE TABLE IF NOT EXISTS conversations (
   conv_id VARCHAR(48) PRIMARY KEY,
-  kind ENUM('dm','group') NOT NULL,
-  title VARCHAR(80) NOT NULL DEFAULT '',
+  kind ENUM('dm','group','ticket') NOT NULL,
+  title VARCHAR(160) NOT NULL DEFAULT '',
   owner_user_id VARCHAR(48) NULL,
   dm_pair_key VARCHAR(120) NULL,
   created_at BIGINT NOT NULL,
@@ -208,6 +208,9 @@ CREATE TABLE IF NOT EXISTS chat_members (
   user_id VARCHAR(48) NOT NULL,
   role ENUM('owner','admin','member') NOT NULL DEFAULT 'member',
   last_read_at BIGINT NOT NULL DEFAULT 0,
+  archived_at BIGINT NULL,
+  deleted_at BIGINT NULL,
+  cleared_before BIGINT NOT NULL DEFAULT 0,
   joined_at BIGINT NOT NULL,
   PRIMARY KEY (conv_id, user_id),
   KEY idx_chat_members_user (user_id)
@@ -246,11 +249,13 @@ CREATE TABLE IF NOT EXISTS meet_bottles (
 CREATE TABLE IF NOT EXISTS tickets (
   ticket_id VARCHAR(48) PRIMARY KEY,
   user_id VARCHAR(48) NOT NULL,
+  conv_id VARCHAR(48) NULL,
   subject VARCHAR(160) NOT NULL,
   status ENUM('open','closed') NOT NULL DEFAULT 'open',
   created_at BIGINT NOT NULL,
   updated_at BIGINT NOT NULL,
-  KEY idx_tickets_user (user_id, updated_at DESC)
+  KEY idx_tickets_user (user_id, updated_at DESC),
+  KEY idx_tickets_conv (conv_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS ticket_messages (

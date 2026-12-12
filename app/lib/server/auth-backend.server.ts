@@ -257,3 +257,33 @@ export async function revokeBackendSession(
     session_id: sessionId,
   });
 }
+
+export async function notifyBackendBackchannelLogout(input: {
+  issuer: string;
+  subject: string | null;
+  sid: string | null;
+  jti: string;
+  exp: number | null;
+}): Promise<{ revokedCount: number }> {
+  const claims: Record<string, unknown> = {
+    oidc_issuer: input.issuer,
+    logout_jti: input.jti,
+  };
+  if (input.subject) claims.oidc_subject = input.subject;
+  if (input.sid) claims.oidc_sid = input.sid;
+  if (input.exp !== null) claims.logout_exp = input.exp;
+
+  const raw = (await postBackend(
+    "auth/oauth2/end_session",
+    "auth:oidc:logout",
+    claims,
+    { timeoutMs: 8_000 },
+  )) as Record<string, unknown>;
+
+  return {
+    revokedCount:
+      typeof raw?.revoked_count === "number" && Number.isFinite(raw.revoked_count)
+        ? raw.revoked_count
+        : 0,
+  };
+}

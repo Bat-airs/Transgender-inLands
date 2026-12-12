@@ -1,7 +1,8 @@
 import { type RouteConfig, index, route } from "@react-router/dev/routes";
 
 export default [
-  // Auth.js (NextAuth) 专属默认路径
+  // Auth.js (NextAuth) 专属默认路径 + OIDC Back-Channel Logout 1.0 端点
+  route("api/auth/backchannel-logout", "routes/api.auth.backchannel-logout.ts"),
   route("api/auth/*", "routes/api.auth.$.ts"),
 
   // Backend API 网关（只读聚合 + 鉴权预检 + 直通 Go 后端）

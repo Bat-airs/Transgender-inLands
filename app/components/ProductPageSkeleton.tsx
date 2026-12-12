@@ -207,34 +207,6 @@ export function ProductPageSkeleton({
                 />
                 <Skeleton animation={anim} variant="text" width={170} height={20} sx={{ mt: 2 }} />
               </Box>
-
-              <Divider />
-
-              <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
-                <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                  <Skeleton animation={anim} variant="circular" width={40} height={40} />
-                  <Skeleton animation={anim} variant="text" sx={{ flex: 1 }} height={28} />
-                  <Skeleton animation={anim} variant="rounded" width={72} height={36} sx={{ borderRadius: pillRadius }} />
-                </Stack>
-              </Box>
-
-              <Divider />
-
-              {[0, 1].map((idx) => (
-                <Box key={idx}>
-                  {idx > 0 && <Divider />}
-                  <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
-                    <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}>
-                      <Skeleton animation={anim} variant="circular" width={38} height={38} />
-                      <Box sx={{ flex: 1 }}>
-                        <Skeleton animation={anim} variant="text" width={160} height={20} />
-                        <Skeleton animation={anim} variant="text" width="88%" height={20} />
-                        <Skeleton animation={anim} variant="text" width="62%" height={20} />
-                      </Box>
-                    </Stack>
-                  </Box>
-                </Box>
-              ))}
             </Card>
           </Stack>
         ) : variant === "chat" ? (

@@ -2,12 +2,17 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import type { AppSession } from "~/lib/server/auth.server";
-import { clearClientAccessToken, setClientAccessToken } from "~/lib/client/api";
+import {
+  clearClientAccessToken,
+  onClientSessionExpired,
+  setClientAccessToken,
+} from "~/lib/client/api";
 
 const SessionContext = createContext<AppSession | null>(null);
 const SessionRefreshContext = createContext<() => Promise<AppSession | null>>(
@@ -46,6 +51,13 @@ export function AppSessionProvider({
       clearClientAccessToken();
     }
   }
+
+  useEffect(() => {
+    return onClientSessionExpired(() => {
+      syncedTokenRef.current = null;
+      setSession((prev) => (prev === null ? prev : null));
+    });
+  }, []);
 
   const refreshAppSession = useCallback(async (): Promise<AppSession | null> => {
     try {

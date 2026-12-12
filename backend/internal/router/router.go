@@ -9,6 +9,7 @@ import (
 	admindomain "github.com/luminet2023/transgender-inlands/backend/internal/domain/admin"
 	authdomain "github.com/luminet2023/transgender-inlands/backend/internal/domain/auth"
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/community"
+	"github.com/luminet2023/transgender-inlands/backend/internal/domain/notifications"
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/posts"
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/profiles"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
@@ -22,12 +23,15 @@ func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCCli
 	r.Use(gin.Logger(), gin.Recovery())
 
 	rbacSvc := rbac.NewService(st)
+	notiSvc := notifications.NewService(st)
+	chatHub := community.NewChatHub(st)
 	mw := &auth.Middleware{Verifier: verifier, Store: st, RBAC: rbacSvc}
-	authH := &authdomain.Handler{Store: st, OIDC: oidcClient, RBAC: rbacSvc, Cfg: cfg, Mail: mailer}
+	authH := &authdomain.Handler{Store: st, OIDC: oidcClient, RBAC: rbacSvc, Cfg: cfg, Mail: mailer, SessionEvents: notiSvc.Hub}
 	profH := &profiles.Handler{Store: st}
-	postH := &posts.Handler{Store: st, UploadDir: cfg.UploadDir}
-	commH := &community.Handler{Store: st, Hub: community.NewChatHub(st), RBAC: rbacSvc}
-	adminH := &admindomain.Handler{Store: st, RBAC: rbacSvc}
+	postH := &posts.Handler{Store: st, UploadDir: cfg.UploadDir, Notif: notiSvc}
+	commH := &community.Handler{Store: st, Hub: chatHub, RBAC: rbacSvc, Notif: notiSvc}
+	notiH := &notifications.Handler{Store: st, Service: notiSvc}
+	adminH := &admindomain.Handler{Store: st, RBAC: rbacSvc, Notif: notiSvc, ChatHub: chatHub}
 
 	api := r.Group("/backend-api")
 	{
@@ -109,6 +113,9 @@ func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCCli
 		api.GET("/posts/:post_id/comments", mw.OptionalUser("posts:read"), postH.ListComments)
 		api.POST("/posts/:post_id/comments", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.CreateComment)
 		api.DELETE("/posts/:post_id/comments/:cmt_id", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.DeleteComment)
+		api.POST("/posts/:post_id/comments/:cmt_id/like", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.LikeComment)
+		api.DELETE("/posts/:post_id/comments/:cmt_id/like", mw.RequirePermission("posts:write", rbac.PermPostsWrite), postH.UnlikeComment)
+		api.GET("/users/mentions", mw.RequirePermission("profiles:read", rbac.PermProfileReadSelf), postH.SearchMentionUsers)
 		api.POST("/reports", mw.RequirePermission("social:write", rbac.PermSocialUse), postH.CreateReport)
 
 		// 漂流瓶（受门禁 RBAC 保护）
@@ -116,24 +123,38 @@ func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCCli
 		api.POST("/meet/bottles", mw.RequirePermission("meet:write", rbac.PermMeetUse), commH.TossBottle)
 		api.DELETE("/meet/bottles/:bottle_id", mw.RequirePermission("meet:write", rbac.PermMeetUse), commH.DeleteBottle)
 
-		// 好友与聊天（受门禁 RBAC 保护）
+		// 好友与聊天（普通私信/群聊受门禁 chat:use 保护；工单专属会话允许 pending_gate 申诉沟通）
 		api.GET("/friends", mw.RequirePermission("social:read", rbac.PermSocialUse), commH.ListFriends)
 		api.POST("/friend-requests", mw.RequirePermission("social:write", rbac.PermSocialUse), commH.CreateFriendRequest)
-		api.GET("/chat/conversations", mw.RequirePermission("chat:read", rbac.PermChatUse), commH.ListConversations)
+		api.GET("/chat/conversations", mw.RequirePermission("chat:read", rbac.PermTicketsUse), commH.ListConversations)
 		api.POST("/chat/conversations", mw.RequirePermission("chat:write", rbac.PermChatUse), commH.CreateOrGetDMConversation)
-		api.GET("/chat/conversations/:conv_id/messages", mw.RequirePermission("chat:read", rbac.PermChatUse), commH.ListMessages)
-		api.POST("/chat/conversations/:conv_id/messages", mw.RequirePermission("chat:write", rbac.PermChatUse), commH.SendMessage)
-		api.GET("/chat/events", mw.RequirePermission("chat:read", rbac.PermChatUse), commH.StreamChatEvents)
+		api.DELETE("/chat/conversations/:conv_id", mw.RequirePermission("chat:write", rbac.PermTicketsUse), commH.DeleteConversation)
+		api.GET("/chat/conversations/:conv_id/messages", mw.RequirePermission("chat:read", rbac.PermTicketsUse), commH.ListMessages)
+		api.POST("/chat/conversations/:conv_id/messages", mw.RequirePermission("chat:write", rbac.PermTicketsUse), commH.SendMessage)
+		api.POST("/chat/conversations/:conv_id/archive", mw.RequirePermission("chat:write", rbac.PermTicketsUse), commH.ArchiveConversation)
+		api.DELETE("/chat/conversations/:conv_id/archive", mw.RequirePermission("chat:write", rbac.PermTicketsUse), commH.UnarchiveConversation)
+		api.GET("/chat/events", mw.RequirePermission("chat:read", rbac.PermTicketsUse), commH.StreamChatEvents)
 
-		// 鱼板币（受门禁保护）与工单（允许 pending_gate 申诉求助）
+		// 鱼板币（受门禁保护）与工单（允许 pending_gate 申诉求助，开单即创建专属工单会话）
 		api.GET("/coins", mw.RequirePermission("coins:read", rbac.PermCoinsUse), commH.GetCoins)
 		api.POST("/coins/checkins", mw.RequirePermission("coins:write", rbac.PermCoinsUse), commH.Checkin)
 		api.POST("/coins/tasks/:task_id/claim", mw.RequirePermission("coins:write", rbac.PermCoinsUse), commH.ClaimCoinTask)
 		api.GET("/tickets", mw.RequirePermission("tickets:read", rbac.PermTicketsUse), commH.ListTickets)
 		api.POST("/tickets", mw.RequirePermission("tickets:write", rbac.PermTicketsUse), commH.CreateTicket)
+		api.POST("/tickets/:ticket_id/close", mw.RequirePermission("tickets:write", rbac.PermTicketsUse), commH.CloseTicket)
+
+		// 站内通知中心（含实时 SSE 推送，pending_gate 与正式成员均可用）
+		api.GET("/notifications", mw.RequirePermission("profiles:read", rbac.PermProfileReadSelf), notiH.List)
+		api.GET("/notifications/unread-count", mw.RequirePermission("profiles:read", rbac.PermProfileReadSelf), notiH.UnreadCount)
+		api.GET("/notifications/events", mw.RequirePermission("profiles:read", rbac.PermProfileReadSelf), notiH.StreamEvents)
+		api.POST("/notifications/read-all", mw.RequirePermission("profiles:write", rbac.PermProfileReadSelf), notiH.MarkAllRead)
+		api.POST("/notifications/:noti_id/read", mw.RequirePermission("profiles:write", rbac.PermProfileReadSelf), notiH.MarkRead)
+		api.DELETE("/notifications/read", mw.RequirePermission("profiles:write", rbac.PermProfileReadSelf), notiH.ClearRead)
+		api.DELETE("/notifications/:noti_id", mw.RequirePermission("profiles:write", rbac.PermProfileReadSelf), notiH.DeleteOne)
 
 		// 管理后台（精细化 RBAC 权限点控制）
 		api.GET("/admin/overview", mw.RequirePermission("admin:read", rbac.PermAdminAccess), adminH.Overview)
+		api.POST("/admin/notifications", mw.RequirePermission("admin:write", rbac.PermAdminOps), notiH.AdminSend)
 		api.GET("/admin/users", mw.RequirePermission("admin:read", rbac.PermAdminUsers), adminH.ListUsers)
 		api.PATCH("/admin/users/:user_id", mw.RequirePermission("admin:write", rbac.PermAdminUsers), adminH.PatchUser)
 		api.PUT("/admin/users/:user_id/roles", mw.RequirePermission("admin:write", rbac.PermAdminRBACManage), adminH.SetUserRoles)

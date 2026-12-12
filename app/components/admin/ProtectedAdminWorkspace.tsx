@@ -140,6 +140,7 @@ interface AdminReportRow {
 
 interface AdminTicketRow {
   ticket_id: string;
+  conv_id?: string;
   user_id: string;
   author_name: string | null;
   subject: string;
@@ -1366,19 +1367,31 @@ export default function ProtectedAdminWorkspace({
                             提交者：{t.author_name || "成员"} ({t.user_id}) · {fmtTime(t.created_at)}
                           </Typography>
                         </Box>
-                        {t.status !== "closed" && (
-                          <Button
-                            size="small"
-                            variant="contained"
-                            onClick={() => {
-                              setReplyTarget(t);
-                              setReplyContent("");
-                              setReplyCloseTicket(false);
-                            }}
-                          >
-                            回复
-                          </Button>
-                        )}
+                        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+                          {t.conv_id && (
+                            <Button
+                              component={Link}
+                              to={`/chat?conv=${encodeURIComponent(t.conv_id)}`}
+                              size="small"
+                              variant="outlined"
+                            >
+                              进入工单会话
+                            </Button>
+                          )}
+                          {t.status !== "closed" && (
+                            <Button
+                              size="small"
+                              variant="contained"
+                              onClick={() => {
+                                setReplyTarget(t);
+                                setReplyContent("");
+                                setReplyCloseTicket(false);
+                              }}
+                            >
+                              快捷回复
+                            </Button>
+                          )}
+                        </Stack>
                       </Stack>
                       <Divider sx={{ my: 1.5 }} />
                       <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>

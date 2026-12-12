@@ -3,6 +3,7 @@ package authdomain
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -23,12 +24,18 @@ const (
 	profileRefreshCooldown = 60 // 秒
 )
 
+// SessionEventPublisher 用于在会话被反向通道注销或手动踢出时，通过 SSE 实时通知在线客户端。
+type SessionEventPublisher interface {
+	Publish(ctx context.Context, targetUserIDs []string, event string, payload any)
+}
+
 type Handler struct {
-	Store *store.Store
-	OIDC  *auth.OIDCClient
-	RBAC  *rbac.Service
-	Cfg   *config.Config
-	Mail  *mail.Mailer
+	Store         *store.Store
+	OIDC          *auth.OIDCClient
+	RBAC          *rbac.Service
+	Cfg           *config.Config
+	Mail          *mail.Mailer
+	SessionEvents SessionEventPublisher
 }
 
 type callbackBody struct {
@@ -103,7 +110,9 @@ func (h *Handler) Callback(c *gin.Context) {
 	claims := auth.SvcClaims(c)
 	oidcIssuer, _ := claims["oidc_issuer"].(string)
 	oidcSubject, _ := claims["oidc_subject"].(string)
-	if strings.TrimSpace(oidcIssuer) == "" || strings.TrimSpace(oidcSubject) == "" {
+	oidcIssuer = strings.TrimRight(strings.TrimSpace(oidcIssuer), "/")
+	oidcSubject = strings.TrimSpace(oidcSubject)
+	if oidcIssuer == "" || oidcSubject == "" {
 		httpx.SendAuthError(c, http.StatusBadRequest, "invalid_request", "Missing oidc_issuer or oidc_subject")
 		return
 	}
@@ -471,28 +480,64 @@ func (h *Handler) RevokeServiceSession(c *gin.Context) {
 }
 
 // POST /backend-api/auth/oauth2/end_session (svc scope: auth:oidc:logout)
+// 处理由前端 OIDC 反向通道端点校验通过后转发的 Logout Token 会话吊销请求。
 func (h *Handler) BackchannelLogout(c *gin.Context) {
 	claims := auth.SvcClaims(c)
 	issuer, _ := claims["oidc_issuer"].(string)
 	subject, _ := claims["oidc_subject"].(string)
 	sid, _ := claims["oidc_sid"].(string)
+	logoutJTI, _ := claims["logout_jti"].(string)
+
+	issuer = strings.TrimRight(strings.TrimSpace(issuer), "/")
+	subject = strings.TrimSpace(subject)
+	sid = strings.TrimSpace(sid)
+	logoutJTI = strings.TrimSpace(logoutJTI)
+
 	if issuer == "" || (subject == "" && sid == "") {
-		httpx.SendDetailError(c, http.StatusBadRequest, "invalid_request")
+		httpx.SendBusinessError(c, http.StatusBadRequest, "invalid_request_error", "invalid_request", "", "Missing issuer or subject/sid.")
 		return
 	}
+
 	ctx := c.Request.Context()
 	now := time.Now().Unix()
 
+	if logoutJTI != "" {
+		jtiTTL := 24 * time.Hour
+		if expVal, ok := claims["logout_exp"].(float64); ok && int64(expVal) > now {
+			if delta := time.Duration(int64(expVal)-now+300) * time.Second; delta > jtiTTL {
+				jtiTTL = delta
+			}
+		}
+		claimed, err := h.Store.ClaimLogoutTokenJTI(ctx, issuer, logoutJTI, jtiTTL)
+		if err != nil {
+			httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+			return
+		}
+		if !claimed {
+			httpx.SendBusinessError(c, http.StatusBadRequest, "invalid_request_error", "logout_token_replayed", "logout_token", "This logout token has already been processed.")
+			return
+		}
+	}
+
 	var rows *sql.Rows
 	var err error
-	if sid != "" {
+	switch {
+	case sid != "" && subject != "":
 		rows, err = h.Store.DB.QueryContext(ctx,
-			`SELECT session_id FROM auth_sessions WHERE oidc_issuer = ? AND oidc_sid = ? AND revoked_at IS NULL`,
+			`SELECT session_id, user_id FROM auth_sessions
+			 WHERE oidc_issuer = ? AND oidc_subject = ? AND oidc_sid = ? AND revoked_at IS NULL`,
+			issuer, subject, sid,
+		)
+	case sid != "":
+		rows, err = h.Store.DB.QueryContext(ctx,
+			`SELECT session_id, user_id FROM auth_sessions
+			 WHERE oidc_issuer = ? AND oidc_sid = ? AND revoked_at IS NULL`,
 			issuer, sid,
 		)
-	} else {
+	default:
 		rows, err = h.Store.DB.QueryContext(ctx,
-			`SELECT session_id FROM auth_sessions WHERE oidc_issuer = ? AND oidc_subject = ? AND revoked_at IS NULL`,
+			`SELECT session_id, user_id FROM auth_sessions
+			 WHERE oidc_issuer = ? AND oidc_subject = ? AND revoked_at IS NULL`,
 			issuer, subject,
 		)
 	}
@@ -502,19 +547,56 @@ func (h *Handler) BackchannelLogout(c *gin.Context) {
 	}
 	defer rows.Close()
 
-	var sids []string
+	type revokedSession struct {
+		sessionID string
+		userID    string
+	}
+	var matched []revokedSession
+	byUser := make(map[string][]string)
 	for rows.Next() {
-		var s string
-		if err := rows.Scan(&s); err == nil {
-			sids = append(sids, s)
+		var item revokedSession
+		if err := rows.Scan(&item.sessionID, &item.userID); err == nil {
+			matched = append(matched, item)
+			byUser[item.userID] = append(byUser[item.userID], item.sessionID)
 		}
 	}
-	for _, s := range sids {
-		_, _ = h.Store.DB.ExecContext(ctx, `UPDATE auth_sessions SET revoked_at = ? WHERE session_id = ?`, now, s)
-		h.Store.MarkSessionRevoked(ctx, s, 30*24*time.Hour)
+	if err := rows.Err(); err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
 	}
+
+	for _, item := range matched {
+		_, _ = h.Store.DB.ExecContext(ctx,
+			`UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, ?) WHERE session_id = ?`,
+			now, item.sessionID,
+		)
+		h.Store.MarkSessionRevoked(ctx, item.sessionID, 30*24*time.Hour)
+	}
+
+	if h.SessionEvents != nil {
+		for uid, sids := range byUser {
+			h.SessionEvents.Publish(ctx, []string{uid}, "session.revoked", gin.H{
+				"session_ids": sids,
+				"reason":      "backchannel_logout",
+				"revoked_at":  now,
+			})
+		}
+	}
+
+	if len(matched) > 0 {
+		actor := "oidc:backchannel"
+		target := fmt.Sprintf("sub=%s sid=%s count=%d", subject, sid, len(matched))
+		if len(target) > 250 {
+			target = target[:250]
+		}
+		h.Store.Audit(ctx, actor, "oidc_backchannel_logout", target)
+	}
+
 	httpx.NoStore(c)
-	c.JSON(http.StatusOK, gin.H{"revoked_count": len(sids)})
+	c.JSON(http.StatusOK, gin.H{
+		"revoked":       true,
+		"revoked_count": len(matched),
+	})
 }
 
 // GET /backend-api/auth/sessions (user scope: sessions:read)
@@ -582,6 +664,13 @@ func (h *Handler) RevokeOtherSessions(c *gin.Context) {
 		_, _ = h.Store.DB.ExecContext(ctx, `UPDATE auth_sessions SET revoked_at = ? WHERE session_id = ?`, now, sid)
 		h.Store.MarkSessionRevoked(ctx, sid, 30*24*time.Hour)
 	}
+	if h.SessionEvents != nil && len(revoked) > 0 {
+		h.SessionEvents.Publish(ctx, []string{userID}, "session.revoked", gin.H{
+			"session_ids": revoked,
+			"reason":      "session_revoked",
+			"revoked_at":  now,
+		})
+	}
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{"revoked_count": len(revoked)})
 }
@@ -613,6 +702,13 @@ func (h *Handler) RevokeOneSession(c *gin.Context) {
 		return
 	}
 	h.Store.MarkSessionRevoked(c.Request.Context(), targetID, 30*24*time.Hour)
+	if h.SessionEvents != nil {
+		h.SessionEvents.Publish(c.Request.Context(), []string{userID}, "session.revoked", gin.H{
+			"session_ids": []string{targetID},
+			"reason":      "session_revoked",
+			"revoked_at":  time.Now().Unix(),
+		})
+	}
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{"revoked": true, "session_id": targetID})
 }

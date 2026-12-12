@@ -25,6 +25,7 @@ export type ProjectIdentifierPrefix =
   | "mem"
   | "txn"
   | "task"
+  | "noti"
   | "aud"
   | "err";
 
