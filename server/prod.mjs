@@ -35,6 +35,15 @@ function getContentType(filePath) {
   return MIME_TYPES[path.extname(filePath).toLowerCase()] || "application/octet-stream";
 }
 
+// 只有「看起来就是静态资源」的路径才在缺失时直接 404。
+// 注意：React Router v7 的 single-fetch 用 /xxx.data，绝不能按扩展名拦成 404。
+const STATIC_EXTENSIONS = new Set(Object.keys(MIME_TYPES));
+
+function looksLikeStaticAsset(pathname) {
+  if (pathname.startsWith("/assets/") || pathname.startsWith("/build/")) return true;
+  return STATIC_EXTENSIONS.has(path.extname(pathname).toLowerCase());
+}
+
 function sendNotFound(res) {
   res.statusCode = 404;
   res.setHeader("Cache-Control", "private, no-store");
@@ -76,7 +85,9 @@ async function tryServeStatic(req, res) {
   try {
     stat = await fsp.stat(resolved);
   } catch {
-    if (isProtectedAdminChunk) {
+    // 静态资源缺失（例如浏览器缓存里的旧 hash 文件）必须回 404，
+    // 不能落到 React Router：它对 /assets/* 无路由会抛错，曾把整个进程打挂。
+    if (isProtectedAdminChunk || looksLikeStaticAsset(pathname)) {
       sendNotFound(res);
       return true;
     }
@@ -137,3 +148,12 @@ const server = http.createServer(async (req, res) => {
 server.listen(port, host, () => {
   console.log(`[transgender-inlands] production server listening on http://${host}:${port}`);
 });
+
+// 任何单请求的异常都不应该让整站进程退出（曾因一个过期 asset 请求连续重启）。
+process.on("unhandledRejection", (reason) => {
+  console.error("[prod-server] unhandled rejection:", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[prod-server] uncaught exception:", err);
+});
+

@@ -1,5 +1,10 @@
-# MTF群岛 原生 Android App 设计（v0.1 · 待拍板）
+# MTF群岛 原生 Android App 设计（v0.1 · 已弃用）
 
+> **2026-12-12 拍板：不走原生，改用 WebView 网页壳。**
+> 本文件仅作归档保留：当初评估的原生方案（Kotlin + Compose 重写全站、底部导航、离线缓存、
+> 原生登录 token 等）不再实施。现行实现见 `docs/design/android-web-shell.md`
+> 与代码 `android/`。
+>
 > 状态：设计阶段，未动工。涉及后端改动的部分需要先拍板再排期。
 > 目标：Kotlin + Jetpack Compose + Material 3 原生客户端，覆盖现有 Web 全站功能；
 > 沿用现有视觉基因（跨性别旗夜配色、半透明卡片、粉色主色），按移动端重排布局与交互；
