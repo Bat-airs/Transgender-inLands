@@ -1,0 +1,98 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-inlands}
+      MYSQL_USER: ${MYSQL_USER:-inlands}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-inlands_pass}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-inlands_root_pass}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "${MYSQL_HOST_PORT:-13306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_HOST_PORT:-16379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_URL: ${APP_URL:-http://127.0.0.1:8787}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required}
+      MTF_AUTH_ISSUER: ${MTF_AUTH_ISSUER:-https://auth.mtf.mom/realms/prod}
+      MTF_AUTH_CLIENT_ID: ${MTF_AUTH_CLIENT_ID:-app_JHQwKlsILxN1Y9hnZ6Rf}
+      MTF_AUTH_CLIENT_SECRET: ${MTF_AUTH_CLIENT_SECRET:-}
+      MTF_AUTH_ADMIN_ROLE: ${MTF_AUTH_ADMIN_ROLE:-inlands-admin}
+      BACKEND_ADDR: ":4000"
+      MYSQL_DSN: "${MYSQL_USER:-inlands}:${MYSQL_PASSWORD:-inlands_pass}@tcp(mysql:3306)/${MYSQL_DATABASE:-inlands}?parseTime=true&charset=utf8mb4&loc=UTC"
+      REDIS_URL: "redis://redis:6379/0"
+      REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-inlands:prod:}
+      UPLOAD_DIR: "/data/uploads"
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-14000}:4000"
+    volumes:
+      - backend_uploads:/data/uploads
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/backend-api/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      APP_URL: ${APP_URL:-http://127.0.0.1:8787}
+      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required}
+      MTF_AUTH_ISSUER: ${MTF_AUTH_ISSUER:-https://auth.mtf.mom/realms/prod}
+      MTF_AUTH_CLIENT_ID: ${MTF_AUTH_CLIENT_ID:-app_JHQwKlsILxN1Y9hnZ6Rf}
+      MTF_AUTH_CLIENT_SECRET: ${MTF_AUTH_CLIENT_SECRET:-}
+      BACKEND_API_BASE: "http://backend:4000/backend-api"
+    ports:
+      - "${WEB_HOST_PORT:-8787}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/backend-api/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql_data:
+  redis_data:
+  backend_uploads:
