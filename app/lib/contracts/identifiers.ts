@@ -24,6 +24,7 @@ export type ProjectIdentifierPrefix =
   | "crss"
   | "mem"
   | "txn"
+  | "noti"
   | "aud"
   | "err";
 

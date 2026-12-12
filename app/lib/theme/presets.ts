@@ -890,9 +890,9 @@ export const DEFAULT_CUSTOM_BG: CustomBgConfig = {
 };
 
 export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
-  colorTheme: "github-light",
-  surface: "solid",
-  geometry: "theme",
+  colorTheme: "mtf",
+  surface: "glass",
+  geometry: "flat",
   largeType: false,
   aura: "mid",
   bg: DEFAULT_CUSTOM_BG,
@@ -933,7 +933,7 @@ export function resolveColorTheme(
   if (pref === "auto") {
     return COLOR_THEME_MAP[systemPrefersDark ? "github-dark" : "github-light"];
   }
-  return COLOR_THEME_MAP[pref] ?? COLOR_THEME_MAP["github-light"];
+  return COLOR_THEME_MAP[pref] ?? COLOR_THEME_MAP.mtf;
 }
 
 export function resolveRadiusForGeometry(

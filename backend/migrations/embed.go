@@ -11,5 +11,11 @@ var rbac002SQL string
 //go:embed 003_post_likes_bookmarks.sql
 var likesBookmarks003SQL string
 
+//go:embed 004_notifications.sql
+var notifications004SQL string
+
+//go:embed 005_comment_likes.sql
+var commentLikes005SQL string
+
 // InitSQL 按顺序合并所有幂等 DDL 迁移脚本，供启动时统一执行。
-var InitSQL = init001SQL + "\n;\n" + rbac002SQL + "\n;\n" + likesBookmarks003SQL
+var InitSQL = init001SQL + "\n;\n" + rbac002SQL + "\n;\n" + likesBookmarks003SQL + "\n;\n" + notifications004SQL + "\n;\n" + commentLikes005SQL

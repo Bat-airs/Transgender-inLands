@@ -43,6 +43,7 @@ const (
 	Crss Prefix = "crss"
 	Mem  Prefix = "mem"
 	Txn  Prefix = "txn"
+	Noti Prefix = "noti"
 	Aud  Prefix = "aud"
 	Err  Prefix = "err"
 )
@@ -52,7 +53,7 @@ var registeredPrefixes = map[Prefix]struct{}{
 	Prof: {}, File: {}, Post: {}, Cmt: {}, Tag: {}, Conv: {}, Msg: {},
 	Stkr: {}, Freq: {}, Creq: {}, Btl: {}, Intn: {},
 	Tkt: {}, Tmsg: {}, Qst: {}, Qatt: {}, Rpt: {},
-	Crss: {}, Mem: {}, Txn: {}, Aud: {}, Err: {},
+	Crss: {}, Mem: {}, Txn: {}, Noti: {}, Aud: {}, Err: {},
 }
 
 // \z 精确匹配字符串末尾，不会放过尾部换行符。

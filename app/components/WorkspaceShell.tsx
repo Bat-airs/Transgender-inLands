@@ -39,6 +39,7 @@ import { hasPermission, needsGate, RBAC_PERMS } from "~/lib/contracts/rbac";
 import { useWorkspaceTheme } from "~/lib/theme/theme-context";
 import { clearClientAccessToken } from "~/lib/client/api";
 import { ThemePickerButton } from "./ThemePickerPopover";
+import { NotificationBellButton } from "./NotificationCenterDialog";
 import {
   getProductSkeletonVariant,
   ProductPageSkeleton,
@@ -295,6 +296,7 @@ export function WorkspaceShell({
           </Tooltip>
           {session ? (
             <>
+              <NotificationBellButton userId={session.user.user_id} />
               <Tooltip title="账户与资料">
                 <IconButton
                   size="small"

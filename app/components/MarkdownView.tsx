@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
+import { Link as RouterLink } from "react-router";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
+import { linkifyMarkdownMentions } from "~/components/MentionAutocomplete";
+import type { MentionTarget } from "~/lib/posts-shared";
 
 function isSafeUrl(raw: string): boolean {
   const trimmed = raw.trim();
@@ -60,18 +63,33 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       const href = match[4];
       if (isSafeUrl(href)) {
         const external = href.startsWith("http://") || href.startsWith("https://");
-        out.push(
-          <Link
-            key={key}
-            href={href}
-            target={external ? "_blank" : undefined}
-            rel={external ? "noopener noreferrer nofollow" : undefined}
-            underline="hover"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {label}
-          </Link>,
-        );
+        if (!external && href.startsWith("/")) {
+          out.push(
+            <Link
+              key={key}
+              component={RouterLink}
+              to={href}
+              underline="hover"
+              onClick={(e) => e.stopPropagation()}
+              sx={{ fontWeight: label.startsWith("@") ? 600 : undefined }}
+            >
+              {label}
+            </Link>,
+          );
+        } else {
+          out.push(
+            <Link
+              key={key}
+              href={href}
+              target={external ? "_blank" : undefined}
+              rel={external ? "noopener noreferrer nofollow" : undefined}
+              underline="hover"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {label}
+            </Link>,
+          );
+        }
       } else {
         out.push(label);
       }
@@ -123,10 +141,12 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 export interface MarkdownViewProps {
   content: string;
   compact?: boolean;
+  mentions?: MentionTarget[];
 }
 
-export function MarkdownView({ content, compact = false }: MarkdownViewProps) {
-  const normalized = content.replace(/\r\n/g, "\n");
+export function MarkdownView({ content, compact = false, mentions }: MarkdownViewProps) {
+  const prepared = mentions && mentions.length > 0 ? linkifyMarkdownMentions(content, mentions) : content;
+  const normalized = prepared.replace(/\r\n/g, "\n");
   const lines = normalized.split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;

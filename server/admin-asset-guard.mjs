@@ -2,8 +2,8 @@ import crypto from "node:crypto";
 import { decode as decodeAuthJwt } from "@auth/core/jwt";
 import { SignJWT } from "jose";
 
-const USER_ID_RE = /^user_[0-9a-f]{32}$/;
-const SESS_ID_RE = /^sess_[0-9a-f]{32}$/;
+const USER_ID_RE = /^user_[0-9a-zA-Z]{16,32}$/;
+const SESS_ID_RE = /^sess_[0-9a-zA-Z]{16,32}$/;
 
 const COOKIE_NAMES = [
   "__Secure-authjs.session-token",

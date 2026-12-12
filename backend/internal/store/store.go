@@ -2,11 +2,14 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
@@ -21,6 +24,9 @@ type Store struct {
 	DB          *sql.DB
 	Redis       *redis.Client
 	RedisPrefix string
+
+	bclMu    sync.Mutex
+	bclJTIs  map[string]int64
 }
 
 func Open(ctx context.Context, mysqlDSN, redisURL, redisPrefix, migrationSQL string) (*Store, error) {
@@ -71,6 +77,9 @@ func Open(ctx context.Context, mysqlDSN, redisURL, redisPrefix, migrationSQL str
 		return nil, err
 	}
 	if err := s.ensureQuizUpgrade(ctx); err != nil {
+		return nil, err
+	}
+	if err := s.ensureTicketsChatUpgrade(ctx); err != nil {
 		return nil, err
 	}
 	if err := s.seedDefaults(ctx); err != nil {
@@ -151,6 +160,111 @@ func (s *Store) ensurePostsUpgrade(ctx context.Context) error {
 				return fmt.Errorf("upgrade posts.%s failed: %w", col.name, err)
 			}
 		}
+	}
+	return nil
+}
+
+// ensureTicketsChatUpgrade 幂等升级 conversations.kind 支持 'ticket'，为 tickets 增加 conv_id 并平滑回填历史工单会话。
+func (s *Store) ensureTicketsChatUpgrade(ctx context.Context) error {
+	_, _ = s.DB.ExecContext(ctx, `ALTER TABLE conversations MODIFY COLUMN kind ENUM('dm','group','ticket') NOT NULL`)
+	_, _ = s.DB.ExecContext(ctx, `ALTER TABLE conversations MODIFY COLUMN title VARCHAR(160) NOT NULL DEFAULT ''`)
+	if err := s.ensureColumn(ctx, "tickets", "conv_id", `ALTER TABLE tickets ADD COLUMN conv_id VARCHAR(48) NULL`); err != nil {
+		return err
+	}
+	if err := s.ensureColumn(ctx, "chat_members", "archived_at", `ALTER TABLE chat_members ADD COLUMN archived_at BIGINT NULL`); err != nil {
+		return err
+	}
+	if err := s.ensureColumn(ctx, "chat_members", "deleted_at", `ALTER TABLE chat_members ADD COLUMN deleted_at BIGINT NULL`); err != nil {
+		return err
+	}
+	if err := s.ensureColumn(ctx, "chat_members", "cleared_before", `ALTER TABLE chat_members ADD COLUMN cleared_before BIGINT NOT NULL DEFAULT 0`); err != nil {
+		return err
+	}
+
+	// 回填没有 conv_id 的历史工单，确保每个工单都绑定一个专属的 ticket 会话
+	rows, err := s.DB.QueryContext(ctx,
+		`SELECT ticket_id, user_id, subject, created_at, updated_at FROM tickets WHERE conv_id IS NULL OR conv_id = ''`,
+	)
+	if err != nil {
+		return nil
+	}
+	type legacyTicket struct {
+		ticketID  string
+		userID    string
+		subject   string
+		createdAt int64
+		updatedAt int64
+	}
+	var legacy []legacyTicket
+	for rows.Next() {
+		var lt legacyTicket
+		if err := rows.Scan(&lt.ticketID, &lt.userID, &lt.subject, &lt.createdAt, &lt.updatedAt); err == nil {
+			legacy = append(legacy, lt)
+		}
+	}
+	_ = rows.Close()
+	if len(legacy) == 0 {
+		return nil
+	}
+
+	// 查询现有活跃管理员，加入历史工单会话成员
+	var adminIDs []string
+	if aRows, err := s.DB.QueryContext(ctx,
+		`SELECT DISTINCT u.user_id
+		 FROM users u
+		 LEFT JOIN rbac_user_roles ur ON ur.user_id = u.user_id
+		 WHERE u.status <> 'deleted' AND u.status <> 'banned'
+		   AND (u.is_admin = 1 OR ur.role_code IN ('super_admin', 'admin', 'moderator', 'support'))`,
+	); err == nil {
+		for aRows.Next() {
+			var aid string
+			if err := aRows.Scan(&aid); err == nil && aid != "" {
+				adminIDs = append(adminIDs, aid)
+			}
+		}
+		_ = aRows.Close()
+	}
+
+	for _, lt := range legacy {
+		convID := id.MustNew(id.Conv)
+		if _, err := s.DB.ExecContext(ctx,
+			`INSERT INTO conversations (conv_id, kind, title, owner_user_id, dm_pair_key, created_at, updated_at)
+			 VALUES (?, 'ticket', ?, ?, NULL, ?, ?)`,
+			convID, lt.subject, lt.userID, lt.createdAt, lt.updatedAt,
+		); err != nil {
+			continue
+		}
+		_, _ = s.DB.ExecContext(ctx,
+			`INSERT IGNORE INTO chat_members (conv_id, user_id, role, last_read_at, joined_at) VALUES (?, ?, 'owner', ?, ?)`,
+			convID, lt.userID, lt.updatedAt, lt.createdAt,
+		)
+		for _, aid := range adminIDs {
+			if aid == lt.userID {
+				continue
+			}
+			_, _ = s.DB.ExecContext(ctx,
+				`INSERT IGNORE INTO chat_members (conv_id, user_id, role, last_read_at, joined_at) VALUES (?, ?, 'admin', 0, ?)`,
+				convID, aid, lt.createdAt,
+			)
+		}
+		// 复制历史 ticket_messages 到 chat_messages
+		if mRows, err := s.DB.QueryContext(ctx,
+			`SELECT sender_user_id, body, created_at FROM ticket_messages WHERE ticket_id = ? ORDER BY created_at ASC`,
+			lt.ticketID,
+		); err == nil {
+			for mRows.Next() {
+				var senderUID, body string
+				var ts int64
+				if err := mRows.Scan(&senderUID, &body, &ts); err == nil {
+					_, _ = s.DB.ExecContext(ctx,
+						`INSERT INTO chat_messages (msg_id, conv_id, sender_user_id, body, created_at) VALUES (?, ?, ?, ?, ?)`,
+						id.MustNew(id.Msg), convID, senderUID, body, ts,
+					)
+				}
+			}
+			_ = mRows.Close()
+		}
+		_, _ = s.DB.ExecContext(ctx, `UPDATE tickets SET conv_id = ? WHERE ticket_id = ?`, convID, lt.ticketID)
 	}
 	return nil
 }
@@ -288,6 +402,50 @@ func (s *Store) IsSessionRevokedCached(ctx context.Context, sessionID string) bo
 	}
 	v, err := s.Redis.Get(ctx, s.SessionRevokedKey(sessionID)).Result()
 	return err == nil && v == "1"
+}
+
+// ClaimLogoutTokenJTI 记录 OIDC Back-Channel Logout Token 的 jti 防止重放攻击。
+// 返回 true 表示首次收到该 jti，返回 false 表示该 jti 已被消费过（重放）。
+func (s *Store) ClaimLogoutTokenJTI(ctx context.Context, issuer, jti string, ttl time.Duration) (bool, error) {
+	issuer = strings.TrimRight(strings.TrimSpace(issuer), "/")
+	jti = strings.TrimSpace(jti)
+	if issuer == "" || jti == "" {
+		return true, nil
+	}
+	if ttl <= 0 {
+		ttl = 24 * time.Hour
+	}
+	sum := sha256.Sum256([]byte(issuer + "\x00" + jti))
+	digest := hex.EncodeToString(sum[:])
+
+	if s.Redis != nil {
+		key := s.RedisPrefix + "oidc:bcl:jti:" + digest
+		ok, err := s.Redis.SetNX(ctx, key, "1", ttl).Result()
+		if err == nil {
+			return ok, nil
+		}
+		// Redis 临时异常时降级到本地进程内存去重，不阻断正常注销
+	}
+
+	now := time.Now().Unix()
+	exp := now + int64(ttl.Seconds())
+	s.bclMu.Lock()
+	defer s.bclMu.Unlock()
+	if s.bclJTIs == nil {
+		s.bclJTIs = make(map[string]int64)
+	}
+	if len(s.bclJTIs) > 4096 {
+		for k, v := range s.bclJTIs {
+			if v <= now {
+				delete(s.bclJTIs, k)
+			}
+		}
+	}
+	if prevExp, exists := s.bclJTIs[digest]; exists && prevExp > now {
+		return false, nil
+	}
+	s.bclJTIs[digest] = exp
+	return true, nil
 }
 
 func (s *Store) Audit(ctx context.Context, actorID, action, target string) {

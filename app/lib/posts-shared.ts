@@ -15,6 +15,13 @@ export interface PostBoard {
   name: string;
 }
 
+export interface MentionTarget {
+  token: string;
+  user_id: string;
+  handle: string;
+  display_name: string;
+}
+
 export interface PostItem {
   post_id: string;
   user_id: string;
@@ -32,6 +39,7 @@ export interface PostItem {
   bookmark_count?: number;
   bookmarked?: boolean;
   bookmarked_at?: number;
+  mentions?: MentionTarget[];
   status?: string;
   created_at: number;
   updated_at?: number;
@@ -60,6 +68,9 @@ export interface PostComment {
   author_handle: string | null;
   avatar: string | null;
   body: string;
+  like_count?: number;
+  liked?: boolean;
+  mentions?: MentionTarget[];
   created_at: number;
 }
 
