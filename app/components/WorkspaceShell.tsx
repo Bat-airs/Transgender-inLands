@@ -30,7 +30,6 @@ import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import WaterOutlinedIcon from "@mui/icons-material/WaterOutlined";
 import ChatBubbleOutlineRoundedIcon from "@mui/icons-material/ChatBubbleOutlineRounded";
 import QuizOutlinedIcon from "@mui/icons-material/QuizOutlined";
-import MonetizationOnOutlinedIcon from "@mui/icons-material/MonetizationOnOutlined";
 import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
 import LocalFloristOutlinedIcon from "@mui/icons-material/LocalFloristOutlined";
 import ManageAccountsOutlinedIcon from "@mui/icons-material/ManageAccountsOutlined";
@@ -109,7 +108,12 @@ const NAV_GROUPS: NavGroup[] = [
     label: "我的",
     items: [
       { to: "/account", label: "我的资料与会话", icon: <ManageAccountsOutlinedIcon fontSize="small" />, authOnly: true },
-      { to: "/coins", label: "鱼板币", icon: <MonetizationOnOutlinedIcon fontSize="small" />, authOnly: true },
+      {
+        to: "/coins",
+        label: "鱼板币",
+        icon: <Box component="span" aria-hidden="true" sx={{ fontSize: "1.25rem", lineHeight: 1 }}>🍥</Box>,
+        authOnly: true,
+      },
       { to: "/tickets", label: "工单支持", icon: <ConfirmationNumberOutlinedIcon fontSize="small" />, authOnly: true },
     ],
   },
