@@ -1,1 +1,47 @@
-{"name":"transgender-inlands","private":true,"scripts":{"dev":"wrangler dev","db:local":"wrangler d1 execute transgender-inlands --local --file=schema.sql","deploy":"wrangler deploy"},"devDependencies":{"playwright-core":"^1.65.2","wrangler":"^4.113.0"}}
+{
+  "name": "transgender-inlands",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.9.0"
+  },
+  "scripts": {
+    "dev": "react-router dev",
+    "build": "react-router build",
+    "start": "node server/prod.mjs",
+    "typecheck": "react-router typegen && tsc --noEmit",
+    "check": "pnpm run typecheck",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@auth/core": "^0.41.0",
+    "@emotion/cache": "11.14.0",
+    "@emotion/react": "11.14.0",
+    "@emotion/server": "11.11.0",
+    "@emotion/styled": "11.14.1",
+    "@mui/icons-material": "9.2.0",
+    "@mui/material": "9.2.0",
+    "@mui/x-date-pickers": "^9.14.0",
+    "@react-router/node": "^7.6.2",
+    "@react-router/serve": "^7.6.2",
+    "dayjs": "^1.11.23",
+    "isbot": "^5.1.28",
+    "jose": "6.2.12",
+    "notistack": "^3.0.2",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-router": "^7.6.2",
+    "zod": "^3.24.4"
+  },
+  "devDependencies": {
+    "@react-router/dev": "^7.6.2",
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3",
+    "vite": "^6.3.5",
+    "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "^3.2.4"
+  }
+}

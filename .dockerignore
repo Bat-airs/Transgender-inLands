@@ -1,0 +1,10 @@
+node_modules
+build
+.react-router
+.git
+.env
+.env.*
+backend
+legacy-workers
+tmp
+*.log
