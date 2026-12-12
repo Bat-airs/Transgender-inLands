@@ -2,8 +2,8 @@
 
 面向中文跨性别社群的同城名录与社区站点。仓库有两个分支：
 
-- **dev** — 当前重构版（React Router v7 SSR + Go 后端 + MySQL / Redis），本 README 描述的就是它。
-- **main** — 旧版 Cloudflare Workers + D1 实现（线上运行版本），代码保留在 [`legacy-workers/`](legacy-workers/)，说明见 [legacy-workers/README.md](legacy-workers/README.md)。
+- **dev** — 当前临时版本
+- **main** — 重构旧版 Cloudflare Workers + D1 实现后用（React Router v7 SSR + Go 后端 + MySQL / Redis）实现
 
 还在持续开发，不是成品站。
 
