@@ -156,13 +156,23 @@ func (s *Store) ensureCoinTasksUpgrade(ctx context.Context) error {
 // ensureTotpUpgrade 为 App 两步验证（TOTP）补齐列：用户密钥/开关/确认时间与会话已验证标记。
 func (s *Store) ensureTotpUpgrade(ctx context.Context) error {
 	userCols := []struct{ col, ddl string }{
-		{"totp_secret", `ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64) NULL`},
+		{"totp_secret", `ALTER TABLE users ADD COLUMN totp_secret VARCHAR(160) NULL`},
 		{"totp_enabled", `ALTER TABLE users ADD COLUMN totp_enabled TINYINT(1) NOT NULL DEFAULT 0`},
 		{"totp_confirmed_at", `ALTER TABLE users ADD COLUMN totp_confirmed_at BIGINT NULL`},
 	}
 	for _, c := range userCols {
 		if err := s.ensureColumn(ctx, "users", c.col, c.ddl); err != nil {
 			return err
+		}
+	}
+	// 密钥改为 AES-GCM 密文后约 84 字符；旧库列宽是 64，幂等放宽。
+	var secretLen int
+	if err := s.DB.QueryRowContext(ctx,
+		`SELECT COALESCE(CHARACTER_MAXIMUM_LENGTH, 0) FROM INFORMATION_SCHEMA.COLUMNS
+		 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'totp_secret'`,
+	).Scan(&secretLen); err == nil && secretLen > 0 && secretLen < 160 {
+		if _, err := s.DB.ExecContext(ctx, `ALTER TABLE users MODIFY COLUMN totp_secret VARCHAR(160) NULL`); err != nil {
+			return fmt.Errorf("upgrade users.totp_secret width failed: %w", err)
 		}
 	}
 	return s.ensureColumn(ctx, "auth_sessions", "totp_verified_at",

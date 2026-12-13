@@ -90,13 +90,9 @@ func randomCode() (string, error) {
 	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
-// clientIP 优先取反向代理写入的 X-Forwarded-For 首段，否则用直连地址。
+// clientIP 只认 gin 解析后的客户端 IP（信任的代理由 SetTrustedProxies 决定）。
+// 不要直接读 X-Forwarded-For：那是攻击者可控制的请求头。
 func clientIP(c *gin.Context) string {
-	if fwd := c.GetHeader("X-Forwarded-For"); fwd != "" {
-		if first := strings.TrimSpace(strings.Split(fwd, ",")[0]); first != "" {
-			return first
-		}
-	}
 	return c.ClientIP()
 }
 

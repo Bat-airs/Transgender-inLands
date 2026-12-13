@@ -156,7 +156,46 @@ const rrListener = createRequestListener({
 const host = process.env.HOST || "0.0.0.0";
 const port = Number(process.env.PORT || "3000");
 
+/**
+ * 客户端 IP 只认 TCP 对端地址：浏览器/脚本自带的 X-Forwarded-For 一律丢弃。
+ * 否则攻击者每次请求换一个伪造 XFF 就能绕过邮箱验证码的 IP 限流。
+ * 部署在反代之后时，反代必须覆盖写入 XFF，并设 TRUST_PROXY=1 才沿用。
+ */
+function trustedClientIP(req) {
+  const socket = req.socket?.remoteAddress || "";
+  const loopback = socket === "127.0.0.1" || socket === "::1" || socket === "::ffff:127.0.0.1";
+  if (loopback && process.env.TRUST_PROXY === "1") {
+    return req.headers["x-forwarded-for"] || req.headers["x-real-ip"] || socket;
+  }
+  return socket;
+}
+
+/**
+ * 用可信地址覆盖请求里的 X-Forwarded-For / X-Real-IP。
+ * 注意：@mjackson/node-fetch-server 是从 req.rawHeaders 构造 Headers 的，
+ * 只改 req.headers 不生效 —— 必须同时改 rawHeaders。
+ */
+function overrideClientIPHeaders(req, ip) {
+  const raw = Array.isArray(req.rawHeaders) ? req.rawHeaders : [];
+  const kept = [];
+  for (let i = 0; i < raw.length; i += 2) {
+    const key = String(raw[i] ?? "").toLowerCase();
+    if (key === "x-forwarded-for" || key === "x-real-ip") continue;
+    kept.push(raw[i], raw[i + 1]);
+  }
+  if (ip) kept.push("X-Forwarded-For", ip);
+  req.rawHeaders = kept;
+  if (ip) {
+    req.headers["x-forwarded-for"] = ip;
+  } else {
+    delete req.headers["x-forwarded-for"];
+  }
+  delete req.headers["x-real-ip"];
+}
+
 const server = http.createServer(async (req, res) => {
+  overrideClientIPHeaders(req, trustedClientIP(req));
+
   applyBaseSecurityHeaders(req, res);
   try {
     const handled = await tryServeStatic(req, res);

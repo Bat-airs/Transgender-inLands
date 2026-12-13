@@ -41,6 +41,41 @@ func (h *Handler) totpSalt() string {
 	return "inlands-totp"
 }
 
+// totpSecretBox 用 AUTH_SECRET 派生的密钥加密落库的 TOTP 密钥（库泄漏不等于 2FA 失效）。
+func (h *Handler) totpSecretBox() (*auth.SecretBox, error) {
+	secret := "inlands-totp-fallback"
+	if h.Cfg != nil && strings.TrimSpace(h.Cfg.AuthSecret) != "" {
+		secret = h.Cfg.AuthSecret
+	}
+	return auth.NewSecretBox(secret, "transgender-inlands:totp-secret:v1")
+}
+
+// sealTotpSecret 加密后落库；加密不可用时退回明文（不阻塞开启流程）。
+func (h *Handler) sealTotpSecret(secret string) string {
+	box, err := h.totpSecretBox()
+	if err != nil {
+		return secret
+	}
+	sealed, err := box.Seal(secret)
+	if err != nil {
+		return secret
+	}
+	return sealed
+}
+
+// openTotpSecret 解密；历史明文（无版本前缀）原样返回。
+func (h *Handler) openTotpSecret(stored string) string {
+	box, err := h.totpSecretBox()
+	if err != nil {
+		return stored
+	}
+	plain, err := box.Open(stored)
+	if err != nil {
+		return stored
+	}
+	return plain
+}
+
 // accountLabel 作为 otpauth 里的账号名：优先邮箱，其次昵称/ID。
 func (h *Handler) accountLabel(ctx *gin.Context, userID string) string {
 	var email, name, display sql.NullString
@@ -140,7 +175,7 @@ func (h *Handler) TotpSetup(c *gin.Context) {
 	}
 	if _, err := h.Store.DB.ExecContext(ctx,
 		`UPDATE users SET totp_secret = ?, totp_enabled = 0, totp_confirmed_at = NULL, updated_at = ? WHERE user_id = ?`,
-		secret, time.Now().Unix(), userID,
+		h.sealTotpSecret(secret), time.Now().Unix(), userID,
 	); err != nil {
 		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 		return
@@ -193,9 +228,16 @@ func (h *Handler) TotpEnable(c *gin.Context) {
 	if !h.consumeTotpAttempt(c, "enable:"+userID) {
 		return
 	}
-	if !totp.Verify(secret.String, code, time.Now()) {
+	if !totp.Verify(h.openTotpSecret(secret.String), code, time.Now()) {
 		httpx.SendBusinessError(c, http.StatusBadRequest, "invalid_request_error", totpCodeWrongCode, "code", "验证码不正确，请重新输入。")
 		return
+	}
+	// 历史明文密钥：确认开启时顺手转成密文。
+	if !auth.IsSealed(secret.String) {
+		_, _ = h.Store.DB.ExecContext(ctx,
+			`UPDATE users SET totp_secret = ?, updated_at = ? WHERE user_id = ?`,
+			h.sealTotpSecret(h.openTotpSecret(secret.String)), time.Now().Unix(), userID,
+		)
 	}
 
 	now := time.Now().Unix()
@@ -266,7 +308,7 @@ func (h *Handler) TotpVerify(c *gin.Context) {
 	}
 
 	verifiedBy := ""
-	if secret.Valid && totp.Verify(secret.String, code, time.Now()) {
+	if secret.Valid && totp.Verify(h.openTotpSecret(secret.String), code, time.Now()) {
 		verifiedBy = "totp"
 	} else if h.consumeRecoveryCode(ctx, userID, code) {
 		verifiedBy = "recovery"
@@ -311,7 +353,7 @@ func (h *Handler) TotpDisable(c *gin.Context) {
 	if !h.consumeTotpAttempt(c, "disable:"+userID) {
 		return
 	}
-	if !(secret.Valid && totp.Verify(secret.String, code, time.Now())) && !h.consumeRecoveryCode(ctx, userID, code) {
+	if !(secret.Valid && totp.Verify(h.openTotpSecret(secret.String), code, time.Now())) && !h.consumeRecoveryCode(ctx, userID, code) {
 		httpx.SendBusinessError(c, http.StatusBadRequest, "invalid_request_error", totpCodeWrongCode, "code", "验证码不正确，请重新输入。")
 		return
 	}

@@ -214,7 +214,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            /** target="_blank" / window.open：在当前 WebView 里打开，不丢页面。 */
+            /** target="_blank" / window.open：站内地址在当前 WebView 打开，外链交系统浏览器。 */
             override fun onCreateWindow(
                 view: WebView,
                 isDialog: Boolean,
@@ -228,8 +228,19 @@ class MainActivity : ComponentActivity() {
                         v: WebView,
                         request: WebResourceRequest,
                     ): Boolean {
-                        load(request.url.toString())
+                        val uri = request.url
                         probe.destroy()
+                        when (uri.scheme?.lowercase()) {
+                            "http", "https" -> {
+                                if (isInternal(uri)) {
+                                    load(uri.toString())
+                                } else {
+                                    // 外站在壳内打开 = 无地址栏钓鱼面，交给系统浏览器并显示 URL
+                                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                }
+                            }
+                            else -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                        }
                         return true
                     }
                 }

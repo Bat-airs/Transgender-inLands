@@ -1,6 +1,7 @@
 package router
 
 import (
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -20,6 +21,12 @@ import (
 func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCClient, cfg *config.Config, mailer *mail.Mailer) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Logger(), gin.Recovery())
+	// 只信任容器网络/回环里的反代（Node 网关）：它会把 X-Forwarded-For 覆盖成
+	// TCP 对端地址。这样 ClientIP() 拿到的是真实客户端 IP，伪造 XFF 无效。
+	if err := r.SetTrustedProxies([]string{"127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}); err != nil {
+		log.Printf("[router] SetTrustedProxies 失败，退化为不信任任何代理: %v", err)
+		_ = r.SetTrustedProxies(nil)
+	}
 
 	rbacSvc := rbac.NewService(st)
 	mw := &auth.Middleware{Verifier: verifier, Store: st, RBAC: rbacSvc}
