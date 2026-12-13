@@ -12,7 +12,17 @@ export interface UserSummary {
   avatar: string | null;
 }
 
+export type AppealStatus = "eligible" | "pending" | "rejected";
+
+export function parseAppealStatus(value: unknown): AppealStatus | undefined {
+  if (value === undefined || value === "eligible" || value === "pending" || value === "rejected") {
+    return value;
+  }
+  throw new Error("Invalid suspension appeal status.");
+}
+
 export interface BackendAuthSession {
+  appealStatus?: AppealStatus;
   userId: string;
   sessionId: string;
   expiresAt: number;
@@ -33,6 +43,7 @@ export interface OidcCredentials {
 }
 
 export interface UserInfoStatus {
+  appeal_status?: AppealStatus;
   user_id: string;
   session_id: string;
   profile_version: number;
@@ -141,10 +152,6 @@ export async function provisionAuthUserSession(
     credentials ? { body: { oidc_credentials: credentials } } : {},
   )) as Record<string, unknown>;
 
-  return parseAuthSession(raw);
-}
-
-function parseAuthSession(raw: Record<string, unknown>): BackendAuthSession {
   const u = (raw?.user ?? {}) as Record<string, unknown>;
   if (
     !isProjectIdentifier(u.user_id, "user") ||
@@ -155,6 +162,7 @@ function parseAuthSession(raw: Record<string, unknown>): BackendAuthSession {
   }
 
   return {
+    appealStatus: parseAppealStatus(raw.appeal_status),
     userId: u.user_id,
     sessionId: raw.session_id,
     expiresAt: raw.expires_at,
@@ -177,27 +185,6 @@ function parseAuthSession(raw: Record<string, unknown>): BackendAuthSession {
   };
 }
 
-/**
- * 邮箱验证码登录：校验码并换取应用会话（不依赖外部 OIDC）。
- * 失败时抛出 BackendAuthError，code 为 code_invalid / code_rate_limited 等。
- */
-export async function consumeEmailCode(
-  email: string,
-  code: string,
-  deviceLabel: string | null,
-): Promise<BackendAuthSession> {
-  const raw = (await postBackend(
-    "auth/email/consume",
-    "auth:email",
-    { email, code, device_label: deviceLabel },
-    {
-      body: { email, code, device_label: deviceLabel },
-      timeoutMs: 10_000,
-    },
-  )) as Record<string, unknown>;
-  return parseAuthSession(raw);
-}
-
 async function profileRequest(
   userId: string,
   sessionId: string,
@@ -218,6 +205,7 @@ async function profileRequest(
     ? (raw.profile as Record<string, unknown>)
     : null;
   return {
+    appeal_status: parseAppealStatus(raw.appeal_status),
     user_id: String(raw?.user_id ?? userId),
     session_id: String(raw?.session_id ?? sessionId),
     profile_version:
@@ -260,4 +248,34 @@ export async function revokeBackendSession(
     user_id: userId,
     session_id: sessionId,
   });
+}
+
+export async function notifyBackendBackchannelLogout(input: {
+  issuer: string;
+  subject: string | null;
+  sid: string | null;
+  jti: string;
+  exp: number | null;
+}): Promise<{ revokedCount: number }> {
+  const claims: Record<string, unknown> = {
+    oidc_issuer: input.issuer,
+    logout_jti: input.jti,
+  };
+  if (input.subject) claims.oidc_subject = input.subject;
+  if (input.sid) claims.oidc_sid = input.sid;
+  if (input.exp !== null) claims.logout_exp = input.exp;
+
+  const raw = (await postBackend(
+    "auth/oauth2/end_session",
+    "auth:oidc:logout",
+    claims,
+    { timeoutMs: 8_000 },
+  )) as Record<string, unknown>;
+
+  return {
+    revokedCount:
+      typeof raw?.revoked_count === "number" && Number.isFinite(raw.revoked_count)
+        ? raw.revoked_count
+        : 0,
+  };
 }

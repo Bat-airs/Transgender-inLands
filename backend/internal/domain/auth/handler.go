@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -14,7 +15,6 @@ import (
 	"github.com/luminet2023/transgender-inlands/backend/internal/config"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
-	"github.com/luminet2023/transgender-inlands/backend/internal/mail"
 	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
@@ -24,12 +24,17 @@ const (
 	profileRefreshCooldown = 60 // 秒
 )
 
+// SessionEventPublisher 用于在会话被反向通道注销或手动踢出时，通过 SSE 实时通知在线客户端。
+type SessionEventPublisher interface {
+	Publish(ctx context.Context, targetUserIDs []string, event string, payload any)
+}
+
 type Handler struct {
-	Store *store.Store
-	OIDC  *auth.OIDCClient
-	RBAC  *rbac.Service
-	Cfg   *config.Config
-	Mail  *mail.Mailer
+	Store         *store.Store
+	OIDC          *auth.OIDCClient
+	Cfg           *config.Config
+	RBAC          *rbac.Service
+	SessionEvents SessionEventPublisher
 }
 
 type callbackBody struct {
@@ -104,8 +109,10 @@ func (h *Handler) Callback(c *gin.Context) {
 	claims := auth.SvcClaims(c)
 	oidcIssuer, _ := claims["oidc_issuer"].(string)
 	oidcSubject, _ := claims["oidc_subject"].(string)
-	if strings.TrimSpace(oidcIssuer) == "" || strings.TrimSpace(oidcSubject) == "" {
-		httpx.SendAuthError(c, http.StatusBadRequest, "invalid_request", "Missing oidc_issuer or oidc_subject")
+	oidcIssuer = strings.TrimRight(strings.TrimSpace(oidcIssuer), "/")
+	oidcSubject = strings.TrimSpace(oidcSubject)
+	if oidcIssuer != config.MtfAuthIssuer || oidcSubject == "" {
+		httpx.SendAuthError(c, http.StatusBadRequest, "invalid_request", "Invalid MTF Auth issuer or subject")
 		return
 	}
 	oidcSid := optString(claims["oidc_sid"], 512)
@@ -132,9 +139,16 @@ func (h *Handler) Callback(c *gin.Context) {
 	var curName, curDisplay, curEmail, curAvatar sql.NullString
 	isNew := false
 
-	err := h.Store.DB.QueryRowContext(ctx,
+	tx, err := h.Store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	defer tx.Rollback()
+
+	err = tx.QueryRowContext(ctx,
 		`SELECT user_id, status, profile_version, is_admin, name, display_name, email, avatar
-		 FROM users WHERE oidc_issuer = ? AND oidc_subject = ?`,
+		 FROM users WHERE oidc_issuer = ? AND oidc_subject = ? FOR UPDATE`,
 		oidcIssuer, oidcSubject,
 	).Scan(&userID, &status, &profileVersion, &curAdmin, &curName, &curDisplay, &curEmail, &curAvatar)
 
@@ -146,7 +160,7 @@ func (h *Handler) Callback(c *gin.Context) {
 	if err == sql.ErrNoRows {
 		// 检查站点注册开关
 		var regOpen string
-		_ = h.Store.DB.QueryRowContext(ctx, `SELECT v FROM site_config WHERE k = 'registration_open'`).Scan(&regOpen)
+		_ = tx.QueryRowContext(ctx, `SELECT v FROM site_config WHERE k = 'registration_open'`).Scan(&regOpen)
 		if regOpen == "0" {
 			httpx.SendDetailError(c, http.StatusForbidden, "registration_closed")
 			return
@@ -154,7 +168,7 @@ func (h *Handler) Callback(c *gin.Context) {
 		userID = id.MustNew(id.User)
 		profileVersion = 1
 		isNew = true
-		_, err = h.Store.DB.ExecContext(ctx,
+		_, err = tx.ExecContext(ctx,
 			`INSERT INTO users (
 				user_id, oidc_issuer, oidc_subject, name, display_name, email, avatar,
 				profile_version, is_admin, status, bio, intent_json, contacts_json, home_md,
@@ -167,17 +181,28 @@ func (h *Handler) Callback(c *gin.Context) {
 			httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 			return
 		}
-		_, _ = h.Store.DB.ExecContext(ctx,
+		_, err = tx.ExecContext(ctx,
 			`INSERT INTO coin_txns (txn_id, user_id, delta, balance_after, reason, created_at) VALUES (?, ?, 10, 10, 'signup_bonus', ?)`,
 			id.MustNew(id.Txn), userID, now,
 		)
-		h.Store.Audit(ctx, userID, "register", "mtf")
 	} else if err != nil {
 		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 		return
 	} else {
 		if status == "banned" {
-			httpx.SendDetailError(c, http.StatusForbidden, "account_banned")
+			var suspensionID, appealStatus string
+			err = tx.QueryRowContext(ctx, `SELECT suspension_id, appeal_status FROM account_suspensions WHERE active_user_id = ?`, userID).Scan(&suspensionID, &appealStatus)
+			if err != nil {
+				httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+				return
+			}
+			sid, expires, _, err := createSessionRow(ctx, tx, userID, oidcIssuer, oidcSubject, oidcSid, deviceLabel, sql.NullString{}, &suspensionID)
+			if err != nil || tx.Commit() != nil {
+				httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+				return
+			}
+			httpx.NoStore(c)
+			c.JSON(http.StatusOK, gin.H{"user": gin.H{"user_id": userID}, "session_id": sid, "expires_at": expires, "appeal_status": appealStatus})
 			return
 		}
 		if status == "deleted" {
@@ -190,43 +215,46 @@ func (h *Handler) Callback(c *gin.Context) {
 			!strEqPtr(nullStrPtr(curAvatar), prof.Avatar)
 		if changed {
 			profileVersion++
-			_, _ = h.Store.DB.ExecContext(ctx,
+			_, err = tx.ExecContext(ctx,
 				`UPDATE users SET name = ?, display_name = ?, email = ?, avatar = ?, is_admin = ?, profile_version = ?, last_active_at = ?, updated_at = ? WHERE user_id = ?`,
 				prof.Name, prof.DisplayName, prof.Email, prof.Avatar, isAdmin, profileVersion, now, now, userID,
 			)
 		} else if isAdmin != curAdmin {
-			_, _ = h.Store.DB.ExecContext(ctx, `UPDATE users SET is_admin = ?, last_active_at = ?, updated_at = ? WHERE user_id = ?`, isAdmin, now, now, userID)
+			_, err = tx.ExecContext(ctx, `UPDATE users SET is_admin = ?, last_active_at = ?, updated_at = ? WHERE user_id = ?`, isAdmin, now, now, userID)
 		} else {
-			_, _ = h.Store.DB.ExecContext(ctx, `UPDATE users SET last_active_at = ? WHERE user_id = ?`, now, userID)
+			_, err = tx.ExecContext(ctx, `UPDATE users SET last_active_at = ? WHERE user_id = ?`, now, userID)
 		}
 	}
 
-	sessionID, expiresAt, totpRequired, err := h.createSessionRow(ctx, userID, oidcIssuer, oidcSubject, oidcSid, deviceLabel, encCreds)
-	if err != nil {
+	sessionID, expiresAt, totpRequired, err := createSessionRow(ctx, tx, userID, oidcIssuer, oidcSubject, oidcSid, deviceLabel, encCreds, nil)
+	if err != nil || tx.Commit() != nil {
 		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 		return
 	}
 
+	if isNew {
+		h.Store.Audit(ctx, userID, "register", "mtf")
+	}
 	if h.RBAC != nil {
 		_ = h.RBAC.EnsureInitialRoles(ctx, userID, hasAdminClaim, claimAdmin)
 	}
 	h.finishAuthSession(c, userID, sessionID, expiresAt, isNew, isAdmin, profileVersion, prof, totpRequired)
 }
 
-// createSessionRow 写入 auth_sessions 并返回 session_id、过期时间与是否需要两步验证。
+// createSessionRow 写入 auth_sessions 并返回 session_id、过期时间、是否需要两步验证。
 // 未开启 2FA 的账号直接把会话标记为已验证；开启的用户会话需要 /auth/totp/verify。
-func (h *Handler) createSessionRow(
-	ctx context.Context,
+func createSessionRow(
+	ctx context.Context, tx *sql.Tx,
 	userID, issuer, subject string,
 	sid, deviceLabel *string,
-	encCreds sql.NullString,
+	encCreds sql.NullString, suspensionID *string,
 ) (string, int64, bool, error) {
 	now := time.Now().Unix()
 	sessionID := id.MustNew(id.Sess)
 	expiresAt := now + sessionMaxAgeSeconds
 
 	var totpEnabled bool
-	if err := h.Store.DB.QueryRowContext(ctx,
+	if err := tx.QueryRowContext(ctx,
 		`SELECT totp_enabled FROM users WHERE user_id = ?`, userID,
 	).Scan(&totpEnabled); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", 0, false, err
@@ -236,13 +264,13 @@ func (h *Handler) createSessionRow(
 		verifiedAt = sql.NullInt64{Int64: now, Valid: true}
 	}
 
-	_, err := h.Store.DB.ExecContext(ctx,
+	_, err := tx.ExecContext(ctx,
 		`INSERT INTO auth_sessions (
 			session_id, user_id, oidc_issuer, oidc_subject, oidc_sid, device_label,
-			oidc_credentials_enc, totp_verified_at, expires_at, created_at, last_seen_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			oidc_credentials_enc, expires_at, created_at, last_seen_at, totp_verified_at, suspension_id
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		sessionID, userID, issuer, subject, sid, deviceLabel,
-		encCreds, verifiedAt, expiresAt, now, now,
+		encCreds, expiresAt, now, now, verifiedAt, suspensionID,
 	)
 	if err != nil {
 		return "", 0, false, err
@@ -250,7 +278,7 @@ func (h *Handler) createSessionRow(
 	return sessionID, expiresAt, totpEnabled, nil
 }
 
-// finishAuthSession 解析实时 RBAC 快照并按统一契约输出登录结果（Callback 与邮箱登录共用）。
+// finishAuthSession 解析实时 RBAC 快照并按统一契约输出登录结果。
 func (h *Handler) finishAuthSession(
 	c *gin.Context,
 	userID, sessionID string,
@@ -320,7 +348,7 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 
 	var revokedAt sql.NullInt64
 	var expiresAt, lastRefresh int64
-	var credsEnc sql.NullString
+	var credsEnc, suspensionID, appealStatus sql.NullString
 	var totpVerifiedAt sql.NullInt64
 	var totpEnabled bool
 	var status, issuer string
@@ -330,17 +358,27 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 
 	err := h.Store.DB.QueryRowContext(ctx,
 		`SELECT s.revoked_at, s.expires_at, s.last_profile_refresh_at, s.oidc_credentials_enc, s.oidc_issuer,
-		        s.totp_verified_at, u.totp_enabled,
+		        s.suspension_id, a.appeal_status, s.totp_verified_at, u.totp_enabled,
 		        u.status, u.profile_version, u.is_admin, u.name, u.display_name, u.email, u.avatar
 		 FROM auth_sessions s
 		 JOIN users u ON u.user_id = s.user_id
+		 LEFT JOIN account_suspensions a ON a.suspension_id = s.suspension_id AND a.active_user_id = u.user_id
 		 WHERE s.session_id = ? AND s.user_id = ?`,
 		sessionID, userID,
-	).Scan(&revokedAt, &expiresAt, &lastRefresh, &credsEnc, &issuer,
-		&totpVerifiedAt, &totpEnabled,
-		&status, &profileVersion, &isAdmin, &name, &displayName, &email, &avatar)
-	if err != nil || revokedAt.Valid || expiresAt <= now || status == "banned" || status == "deleted" {
+	).Scan(&revokedAt, &expiresAt, &lastRefresh, &credsEnc, &issuer, &suspensionID, &appealStatus, &totpVerifiedAt, &totpEnabled, &status, &profileVersion, &isAdmin, &name, &displayName, &email, &avatar)
+	if err != nil || revokedAt.Valid || expiresAt <= now || status == "deleted" ||
+		(status == "banned") != suspensionID.Valid || suspensionID.Valid != appealStatus.Valid {
 		httpx.SendAuthorizationFailure(c, "token_revoked")
+		return
+	}
+
+	if suspensionID.Valid {
+		if refresh {
+			httpx.SendDetailError(c, http.StatusForbidden, "account_banned")
+			return
+		}
+		httpx.NoStore(c)
+		c.JSON(http.StatusOK, gin.H{"user_id": userID, "session_id": sessionID, "appeal_status": appealStatus.String})
 		return
 	}
 
@@ -354,12 +392,6 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 	retryAfterMs := int64(0)
 	if lastRefresh > 0 && now-lastRefresh < profileRefreshCooldown {
 		retryAfterMs = (profileRefreshCooldown - (now - lastRefresh)) * 1000
-	}
-
-	if refresh && issuer == "local" {
-		// 邮箱登录没有 IDP 凭据可刷新：降级为只读资料查询，避免 409 userinfo_reauth_required。
-		refresh = false
-		retryAfterMs = 0
 	}
 
 	if refresh {
@@ -414,18 +446,18 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 		}
 		if newEnc, err := h.OIDC.EncryptCredentials(freshCreds); err == nil && newEnc != "" {
 			_, _ = h.Store.DB.ExecContext(ctx,
-				`UPDATE auth_sessions SET oidc_credentials_enc = ?, last_profile_refresh_at = ?, last_seen_at = ? WHERE session_id = ?`,
+				`UPDATE auth_sessions SET oidc_credentials_enc = ?, last_profile_refresh_at = ?, last_seen_at = ? WHERE session_id = ? AND revoked_at IS NULL`,
 				newEnc, now, now, sessionID,
 			)
 		} else {
 			_, _ = h.Store.DB.ExecContext(ctx,
-				`UPDATE auth_sessions SET last_profile_refresh_at = ?, last_seen_at = ? WHERE session_id = ?`,
+				`UPDATE auth_sessions SET last_profile_refresh_at = ?, last_seen_at = ? WHERE session_id = ? AND revoked_at IS NULL`,
 				now, now, sessionID,
 			)
 		}
 		retryAfterMs = profileRefreshCooldown * 1000
 	} else {
-		_, _ = h.Store.DB.ExecContext(ctx, `UPDATE auth_sessions SET last_seen_at = ? WHERE session_id = ?`, now, sessionID)
+		_, _ = h.Store.DB.ExecContext(ctx, `UPDATE auth_sessions SET last_seen_at = ? WHERE session_id = ? AND revoked_at IS NULL`, now, sessionID)
 	}
 
 	var snap *rbac.Snapshot
@@ -494,28 +526,64 @@ func (h *Handler) RevokeServiceSession(c *gin.Context) {
 }
 
 // POST /backend-api/auth/oauth2/end_session (svc scope: auth:oidc:logout)
+// 处理由前端 OIDC 反向通道端点校验通过后转发的 Logout Token 会话吊销请求。
 func (h *Handler) BackchannelLogout(c *gin.Context) {
 	claims := auth.SvcClaims(c)
 	issuer, _ := claims["oidc_issuer"].(string)
 	subject, _ := claims["oidc_subject"].(string)
 	sid, _ := claims["oidc_sid"].(string)
-	if issuer == "" || (subject == "" && sid == "") {
-		httpx.SendDetailError(c, http.StatusBadRequest, "invalid_request")
+	logoutJTI, _ := claims["logout_jti"].(string)
+
+	issuer = strings.TrimRight(strings.TrimSpace(issuer), "/")
+	subject = strings.TrimSpace(subject)
+	sid = strings.TrimSpace(sid)
+	logoutJTI = strings.TrimSpace(logoutJTI)
+
+	if issuer != config.MtfAuthIssuer || (subject == "" && sid == "") {
+		httpx.SendBusinessError(c, http.StatusBadRequest, "invalid_request_error", "invalid_request", "", "Invalid MTF Auth issuer or missing subject/sid.")
 		return
 	}
+
 	ctx := c.Request.Context()
 	now := time.Now().Unix()
 
+	if logoutJTI != "" {
+		jtiTTL := 24 * time.Hour
+		if expVal, ok := claims["logout_exp"].(float64); ok && int64(expVal) > now {
+			if delta := time.Duration(int64(expVal)-now+300) * time.Second; delta > jtiTTL {
+				jtiTTL = delta
+			}
+		}
+		claimed, err := h.Store.ClaimLogoutTokenJTI(ctx, issuer, logoutJTI, jtiTTL)
+		if err != nil {
+			httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+			return
+		}
+		if !claimed {
+			httpx.SendBusinessError(c, http.StatusBadRequest, "invalid_request_error", "logout_token_replayed", "logout_token", "This logout token has already been processed.")
+			return
+		}
+	}
+
 	var rows *sql.Rows
 	var err error
-	if sid != "" {
+	switch {
+	case sid != "" && subject != "":
 		rows, err = h.Store.DB.QueryContext(ctx,
-			`SELECT session_id FROM auth_sessions WHERE oidc_issuer = ? AND oidc_sid = ? AND revoked_at IS NULL`,
+			`SELECT session_id, user_id FROM auth_sessions
+			 WHERE oidc_issuer = ? AND oidc_subject = ? AND oidc_sid = ? AND revoked_at IS NULL`,
+			issuer, subject, sid,
+		)
+	case sid != "":
+		rows, err = h.Store.DB.QueryContext(ctx,
+			`SELECT session_id, user_id FROM auth_sessions
+			 WHERE oidc_issuer = ? AND oidc_sid = ? AND revoked_at IS NULL`,
 			issuer, sid,
 		)
-	} else {
+	default:
 		rows, err = h.Store.DB.QueryContext(ctx,
-			`SELECT session_id FROM auth_sessions WHERE oidc_issuer = ? AND oidc_subject = ? AND revoked_at IS NULL`,
+			`SELECT session_id, user_id FROM auth_sessions
+			 WHERE oidc_issuer = ? AND oidc_subject = ? AND revoked_at IS NULL`,
 			issuer, subject,
 		)
 	}
@@ -525,19 +593,56 @@ func (h *Handler) BackchannelLogout(c *gin.Context) {
 	}
 	defer rows.Close()
 
-	var sids []string
+	type revokedSession struct {
+		sessionID string
+		userID    string
+	}
+	var matched []revokedSession
+	byUser := make(map[string][]string)
 	for rows.Next() {
-		var s string
-		if err := rows.Scan(&s); err == nil {
-			sids = append(sids, s)
+		var item revokedSession
+		if err := rows.Scan(&item.sessionID, &item.userID); err == nil {
+			matched = append(matched, item)
+			byUser[item.userID] = append(byUser[item.userID], item.sessionID)
 		}
 	}
-	for _, s := range sids {
-		_, _ = h.Store.DB.ExecContext(ctx, `UPDATE auth_sessions SET revoked_at = ? WHERE session_id = ?`, now, s)
-		h.Store.MarkSessionRevoked(ctx, s, 30*24*time.Hour)
+	if err := rows.Err(); err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
 	}
+
+	for _, item := range matched {
+		_, _ = h.Store.DB.ExecContext(ctx,
+			`UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, ?) WHERE session_id = ?`,
+			now, item.sessionID,
+		)
+		h.Store.MarkSessionRevoked(ctx, item.sessionID, 30*24*time.Hour)
+	}
+
+	if h.SessionEvents != nil {
+		for uid, sids := range byUser {
+			h.SessionEvents.Publish(ctx, []string{uid}, "session.revoked", gin.H{
+				"session_ids": sids,
+				"reason":      "backchannel_logout",
+				"revoked_at":  now,
+			})
+		}
+	}
+
+	if len(matched) > 0 {
+		actor := "oidc:backchannel"
+		target := fmt.Sprintf("sub=%s sid=%s count=%d", subject, sid, len(matched))
+		if len(target) > 250 {
+			target = target[:250]
+		}
+		h.Store.Audit(ctx, actor, "oidc_backchannel_logout", target)
+	}
+
 	httpx.NoStore(c)
-	c.JSON(http.StatusOK, gin.H{"revoked_count": len(sids)})
+	c.JSON(http.StatusOK, gin.H{
+		"revoked":       true,
+		"revoked_count": len(matched),
+	})
 }
 
 // GET /backend-api/auth/sessions (user scope: sessions:read)
@@ -605,6 +710,13 @@ func (h *Handler) RevokeOtherSessions(c *gin.Context) {
 		_, _ = h.Store.DB.ExecContext(ctx, `UPDATE auth_sessions SET revoked_at = ? WHERE session_id = ?`, now, sid)
 		h.Store.MarkSessionRevoked(ctx, sid, 30*24*time.Hour)
 	}
+	if h.SessionEvents != nil && len(revoked) > 0 {
+		h.SessionEvents.Publish(ctx, []string{userID}, "session.revoked", gin.H{
+			"session_ids": revoked,
+			"reason":      "session_revoked",
+			"revoked_at":  now,
+		})
+	}
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{"revoked_count": len(revoked)})
 }
@@ -636,6 +748,13 @@ func (h *Handler) RevokeOneSession(c *gin.Context) {
 		return
 	}
 	h.Store.MarkSessionRevoked(c.Request.Context(), targetID, 30*24*time.Hour)
+	if h.SessionEvents != nil {
+		h.SessionEvents.Publish(c.Request.Context(), []string{userID}, "session.revoked", gin.H{
+			"session_ids": []string{targetID},
+			"reason":      "session_revoked",
+			"revoked_at":  time.Now().Unix(),
+		})
+	}
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{"revoked": true, "session_id": targetID})
 }

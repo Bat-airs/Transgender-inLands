@@ -54,8 +54,9 @@ import { ThemePickerButton } from "~/components/ThemePickerPopover";
 import {
   ApiClientError,
   backendRequest,
-  clearClientAccessToken,
+  signOut,
 } from "~/lib/client/api";
+import type { AppealStatus } from "~/lib/server/auth-backend.server";
 import { useAppSession } from "~/lib/client/session-context";
 import { hasPermission, RBAC_PERMS, roleDisplayName } from "~/lib/contracts/rbac";
 import { useWorkspaceTheme } from "~/lib/theme/theme-context";
@@ -102,6 +103,10 @@ interface AdminUserRow {
   city: string;
   region: string;
   status: string;
+  suspension_id: string | null;
+  appeal_status: AppealStatus | null;
+  appeal_text: string | null;
+  submitted_at: number | null;
   reviewed: boolean;
   gate_passed: boolean;
   is_admin: boolean;
@@ -140,6 +145,7 @@ interface AdminReportRow {
 
 interface AdminTicketRow {
   ticket_id: string;
+  conv_id?: string;
   user_id: string;
   author_name: string | null;
   subject: string;
@@ -329,6 +335,9 @@ export default function ProtectedAdminWorkspace({
 
   const [rbacRoles, setRbacRoles] = useState<RBACRoleCatalogItem[]>([]);
   const [rbacPerms, setRbacPerms] = useState<RBACPermissionCatalogItem[]>([]);
+  const [moderationTarget, setModerationTarget] = useState<AdminUserRow | null>(null);
+  const [savingDecision, setSavingDecision] = useState(false);
+  const reviewing = moderationTarget?.appeal_status === "pending";
   const [roleEditTarget, setRoleEditTarget] = useState<AdminUserRow | null>(null);
   const [roleEditDraft, setRoleEditDraft] = useState<string[]>([]);
   const [roleEditReason, setRoleEditReason] = useState("");
@@ -355,12 +364,7 @@ export default function ProtectedAdminWorkspace({
 
   const reportError = useCallback(
     (err: unknown, fallback: string) => {
-      const msg =
-        err instanceof ApiClientError
-          ? err.detail || err.message
-          : err instanceof Error
-            ? err.message
-            : fallback;
+      const msg = err instanceof ApiClientError ? err.message : fallback;
       enqueueSnackbar(msg, { variant: "error" });
     },
     [enqueueSnackbar],
@@ -434,22 +438,7 @@ export default function ProtectedAdminWorkspace({
 
   const handleSignOut = async () => {
     setAccountAnchor(null);
-    clearClientAccessToken();
-    try {
-      const csrfRes = await fetch("/api/auth/csrf", { credentials: "same-origin" });
-      const csrf = (await csrfRes.json().catch(() => null)) as { csrfToken?: string } | null;
-      const form = new URLSearchParams();
-      if (csrf?.csrfToken) form.set("csrfToken", csrf.csrfToken);
-      form.set("callbackUrl", "/");
-      await fetch("/api/auth/signout", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: form.toString(),
-        credentials: "same-origin",
-      });
-    } finally {
-      window.location.href = "/";
-    }
+    await signOut();
   };
 
   const handleUserAction = async (
@@ -464,8 +453,28 @@ export default function ProtectedAdminWorkspace({
       });
       enqueueSnackbar(successMsg, { variant: "success" });
       await Promise.all([loadSection("users"), refreshOverviewStats()]);
+      return true;
     } catch (err) {
       reportError(err, "更新成员状态失败");
+      return false;
+    }
+  };
+
+  const moderate = async (decision: "approved" | "rejected" | "ban") => {
+    if (!moderationTarget) return;
+    setSavingDecision(true);
+    try {
+      const ok = await handleUserAction(
+        moderationTarget.user_id,
+        decision === "ban"
+          ? { status: "banned" }
+          : { suspension_id: moderationTarget.suspension_id, appeal_decision: decision },
+        decision === "ban" ? "已封禁该成员并注销全部会话"
+          : decision === "approved" ? "已批准申诉并解封" : "已拒绝申诉，维持暂停",
+      );
+      if (ok) setModerationTarget(null);
+    } finally {
+      setSavingDecision(false);
     }
   };
 
@@ -1017,6 +1026,7 @@ export default function ProtectedAdminWorkspace({
                     <MenuItem value="pending_review">待审核</MenuItem>
                     <MenuItem value="active">已公开</MenuItem>
                     <MenuItem value="hidden">已隐藏</MenuItem>
+                    <MenuItem value="pending_appeal">申诉待处理</MenuItem>
                     <MenuItem value="banned">已封禁</MenuItem>
                   </Select>
                 </FormControl>
@@ -1104,7 +1114,9 @@ export default function ProtectedAdminWorkspace({
                                       ? "success"
                                       : "default"
                                 }
-                                label={u.status}
+                                label={u.appeal_status === "pending" ? "申诉待处理"
+                                  : u.appeal_status === "rejected" ? "申诉已拒绝"
+                                  : u.status === "banned" ? "已封禁" : u.status}
                               />
                             </TableCell>
                             <TableCell>
@@ -1164,18 +1176,17 @@ export default function ProtectedAdminWorkspace({
                                     角色
                                   </Button>
                                 )}
-                                {u.status !== "banned" ? (
+                                {u.appeal_status === "pending" ? (
+                                  <Button size="small" variant="contained" onClick={() => setModerationTarget(u)}>
+                                    处理申诉
+                                  </Button>
+                                ) : u.status !== "banned" ? (
                                   <Button
                                     size="small"
                                     color="error"
                                     variant="outlined"
-                                    onClick={() =>
-                                      void handleUserAction(
-                                        u.user_id,
-                                        { status: "banned" },
-                                        "已封禁该成员",
-                                      )
-                                    }
+                                    disabled={u.user_id === session?.user.user_id}
+                                    onClick={() => setModerationTarget(u)}
                                   >
                                     封禁
                                   </Button>
@@ -1366,19 +1377,31 @@ export default function ProtectedAdminWorkspace({
                             提交者：{t.author_name || "成员"} ({t.user_id}) · {fmtTime(t.created_at)}
                           </Typography>
                         </Box>
-                        {t.status !== "closed" && (
-                          <Button
-                            size="small"
-                            variant="contained"
-                            onClick={() => {
-                              setReplyTarget(t);
-                              setReplyContent("");
-                              setReplyCloseTicket(false);
-                            }}
-                          >
-                            回复
-                          </Button>
-                        )}
+                        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+                          {t.conv_id && (
+                            <Button
+                              component={Link}
+                              to={`/chat?conv=${encodeURIComponent(t.conv_id)}`}
+                              size="small"
+                              variant="outlined"
+                            >
+                              进入工单会话
+                            </Button>
+                          )}
+                          {t.status !== "closed" && (
+                            <Button
+                              size="small"
+                              variant="contained"
+                              onClick={() => {
+                                setReplyTarget(t);
+                                setReplyContent("");
+                                setReplyCloseTicket(false);
+                              }}
+                            >
+                              快捷回复
+                            </Button>
+                          )}
+                        </Stack>
                       </Stack>
                       <Divider sx={{ my: 1.5 }} />
                       <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
@@ -1763,6 +1786,49 @@ export default function ProtectedAdminWorkspace({
           )}
         </Stack>
       </Box>
+
+      <AdaptiveDialog
+        open={Boolean(moderationTarget)}
+        onClose={() => setModerationTarget(null)}
+        title={reviewing ? "处理暂停申诉" : "确认封禁成员"}
+        loading={savingDecision}
+        actions={
+          <>
+            <Button disabled={savingDecision} onClick={() => setModerationTarget(null)}>取消</Button>
+            {reviewing ? (
+              <>
+                <Button color="error" disabled={savingDecision} onClick={() => void moderate("rejected")}>
+                  拒绝申诉
+                </Button>
+                <Button variant="contained" disabled={savingDecision} onClick={() => void moderate("approved")}>
+                  批准并解封
+                </Button>
+              </>
+            ) : (
+              <Button color="error" variant="contained" disabled={savingDecision} onClick={() => void moderate("ban")}>
+                确认封禁
+              </Button>
+            )}
+          </>
+        }
+      >
+        <Stack spacing={2} sx={{ overflowWrap: "anywhere" }}>
+          <Typography variant="subtitle1">
+            {moderationTarget?.display_name || moderationTarget?.name || moderationTarget?.user_id}
+          </Typography>
+          {reviewing ? (
+            <>
+              <Typography variant="caption" color="text.secondary">
+                提交于 {fmtTime(moderationTarget.submitted_at!)}
+              </Typography>
+              <Typography sx={{ whiteSpace: "pre-wrap" }}>{moderationTarget.appeal_text}</Typography>
+              <Alert severity="warning">拒绝后将维持暂停，该成员不能就本次封禁再次申诉。</Alert>
+            </>
+          ) : (
+            <Typography>封禁后会立即注销该成员在本站的全部会话。再次登录时，该成员可以提交一次申诉。</Typography>
+          )}
+        </Stack>
+      </AdaptiveDialog>
 
       <AdaptiveDialog
         open={Boolean(roleEditTarget)}

@@ -14,10 +14,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
+	"github.com/luminet2023/transgender-inlands/backend/internal/domain/notifications"
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/profiles"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
-	"github.com/luminet2023/transgender-inlands/backend/internal/ratelimit"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
+	"github.com/luminet2023/transgender-inlands/backend/internal/ratelimit"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
 
@@ -67,6 +68,7 @@ type ImageItem struct {
 type Handler struct {
 	Store     *store.Store
 	UploadDir string
+	Notif     *notifications.Service
 }
 
 func nsPtr(ns sql.NullString) *string {
@@ -519,6 +521,7 @@ func (h *Handler) GetPost(c *gin.Context) {
 		"created_at":    createdAt,
 		"updated_at":    updatedAt,
 		"boards":        profiles.Boards,
+		"mentions":      h.ResolveMentions(c.Request.Context(), body),
 	}
 	h.enrichPostEngagement(c.Request.Context(), viewerID, []gin.H{item})
 	c.JSON(http.StatusOK, item)
@@ -732,6 +735,7 @@ func (h *Handler) UpsertPost(c *gin.Context) {
 		h.Store.Audit(ctx, userID, "post_create", postID)
 		// 首次发帖一次性奖励 +5 鱼板币（幂等，只发一次）。
 		_, _, _ = h.Store.AwardCoins(ctx, userID, "first_post", 5, "once")
+		h.notifyMentions(ctx, userID, body, postID, "post", postID, "帖子")
 	}
 	httpx.NoStore(c)
 	c.JSON(http.StatusCreated, gin.H{
@@ -846,13 +850,36 @@ func (h *Handler) LikePost(c *gin.Context) {
 		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
 		return
 	}
-	_, err := h.Store.DB.ExecContext(ctx,
+	res, err := h.Store.DB.ExecContext(ctx,
 		`INSERT IGNORE INTO post_likes (user_id, post_id, created_at) VALUES (?, ?, ?)`,
 		userID, postID, time.Now().Unix(),
 	)
 	if err != nil {
 		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 		return
+	}
+	if affected, _ := res.RowsAffected(); affected > 0 && h.Notif != nil {
+		var postOwner, postTitle string
+		if err := h.Store.DB.QueryRowContext(ctx,
+			`SELECT user_id, title FROM posts WHERE post_id = ?`, postID,
+		).Scan(&postOwner, &postTitle); err == nil && postOwner != "" && postOwner != userID {
+			actorName := h.Notif.ActorDisplayName(ctx, userID)
+			snippet := strings.TrimSpace(postTitle)
+			if snippet == "" {
+				snippet = "你的帖子"
+			}
+			_, _ = h.Notif.Create(ctx, notifications.CreateInput{
+				UserID:      postOwner,
+				ActorUserID: userID,
+				Category:    notifications.CategoryInteraction,
+				EventType:   "post_like",
+				Title:       fmt.Sprintf("%s 赞了你的帖子", actorName),
+				Body:        snippet,
+				Link:        "/feed/" + postID,
+				TargetType:  "post",
+				TargetID:    postID,
+			})
+		}
 	}
 	var count int
 	_ = h.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_likes WHERE post_id = ?`, postID).Scan(&count)
@@ -1063,7 +1090,9 @@ func (h *Handler) ListComments(c *gin.Context) {
 		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
 		return
 	}
-	rows, err := h.Store.DB.QueryContext(c.Request.Context(),
+	ctx := c.Request.Context()
+	viewerID := auth.UserID(c)
+	rows, err := h.Store.DB.QueryContext(ctx,
 		`SELECT c.cmt_id, c.parent_cmt_id, c.root_cmt_id, c.reply_to_user_id, c.user_id, c.body, c.created_at,
 		        u.display_name, u.name, u.avatar,
 		        ru.display_name, ru.name
@@ -1108,10 +1137,12 @@ func (h *Handler) ListComments(c *gin.Context) {
 				"author_handle":    nsPtr(uname),
 				"avatar":           nsPtr(avatar),
 				"body":             body,
+				"mentions":         h.ResolveMentions(ctx, body),
 				"created_at":       createdAt,
 			})
 		}
 	}
+	items = h.enrichCommentLikes(ctx, viewerID, items)
 	c.JSON(http.StatusOK, gin.H{"comments": items})
 }
 
@@ -1148,8 +1179,8 @@ func (h *Handler) CreateComment(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
-	var postStatus string
-	if err := h.Store.DB.QueryRowContext(ctx, `SELECT status FROM posts WHERE post_id = ?`, postID).Scan(&postStatus); err != nil || postStatus != "active" {
+	var postStatus, postOwner, postTitle string
+	if err := h.Store.DB.QueryRowContext(ctx, `SELECT status, user_id, title FROM posts WHERE post_id = ?`, postID).Scan(&postStatus, &postOwner, &postTitle); err != nil || postStatus != "active" {
 		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
 		return
 	}
@@ -1194,6 +1225,42 @@ func (h *Handler) CreateComment(c *gin.Context) {
 	_, _ = h.Store.DB.ExecContext(ctx, `UPDATE posts SET comment_count = comment_count + 1 WHERE post_id = ?`, postID)
 	// 首次评论一次性奖励 +2 鱼板币（幂等，只发一次）。
 	_, _, _ = h.Store.AwardCoins(ctx, userID, "first_comment", 2, "once")
+	if h.Notif != nil {
+		actorName := h.Notif.ActorDisplayName(ctx, userID)
+		replyTarget := ""
+		if replyToArg.Valid && replyToArg.String != "" && replyToArg.String != userID {
+			replyTarget = replyToArg.String
+			_, _ = h.Notif.Create(ctx, notifications.CreateInput{
+				UserID:      replyTarget,
+				ActorUserID: userID,
+				Category:    notifications.CategoryInteraction,
+				EventType:   "comment_reply",
+				Title:       fmt.Sprintf("%s 回复了你的评论", actorName),
+				Body:        body,
+				Link:        "/feed/" + postID,
+				TargetType:  "comment",
+				TargetID:    cmtID,
+			})
+		}
+		if postOwner != "" && postOwner != userID && postOwner != replyTarget {
+			titleLabel := strings.TrimSpace(postTitle)
+			if titleLabel == "" {
+				titleLabel = "你的帖子"
+			}
+			_, _ = h.Notif.Create(ctx, notifications.CreateInput{
+				UserID:      postOwner,
+				ActorUserID: userID,
+				Category:    notifications.CategoryInteraction,
+				EventType:   "post_comment",
+				Title:       fmt.Sprintf("%s 评论了《%s》", actorName, titleLabel),
+				Body:        body,
+				Link:        "/feed/" + postID,
+				TargetType:  "post",
+				TargetID:    postID,
+			})
+		}
+		h.notifyMentions(ctx, userID, body, postID, "comment", cmtID, "评论", replyTarget, postOwner)
+	}
 	httpx.NoStore(c)
 	c.JSON(http.StatusCreated, gin.H{
 		"cmt_id":        cmtID,
@@ -1232,4 +1299,133 @@ func (h *Handler) DeleteComment(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"deleted": true, "cmt_id": cmtID})
 }
 
+func (h *Handler) enrichCommentLikes(ctx context.Context, viewerID string, items []gin.H) []gin.H {
+	if len(items) == 0 {
+		return items
+	}
+	cmtIDs := make([]string, 0, len(items))
+	args := make([]any, 0, len(items))
+	placeholders := make([]string, 0, len(items))
+	for _, it := range items {
+		cid, _ := it["cmt_id"].(string)
+		if cid == "" {
+			continue
+		}
+		cmtIDs = append(cmtIDs, cid)
+		args = append(args, cid)
+		placeholders = append(placeholders, "?")
+	}
+	if len(cmtIDs) == 0 {
+		return items
+	}
+	inClause := strings.Join(placeholders, ",")
 
+	likeCounts := make(map[string]int, len(cmtIDs))
+	if rows, err := h.Store.DB.QueryContext(ctx,
+		`SELECT cmt_id, COUNT(*) FROM comment_likes WHERE cmt_id IN (`+inClause+`) GROUP BY cmt_id`,
+		args...,
+	); err == nil {
+		for rows.Next() {
+			var cid string
+			var cnt int
+			if err := rows.Scan(&cid, &cnt); err == nil {
+				likeCounts[cid] = cnt
+			}
+		}
+		_ = rows.Close()
+	}
+
+	viewerLiked := make(map[string]bool)
+	if viewerID != "" {
+		vArgs := append([]any{viewerID}, args...)
+		if rows, err := h.Store.DB.QueryContext(ctx,
+			`SELECT cmt_id FROM comment_likes WHERE user_id = ? AND cmt_id IN (`+inClause+`)`,
+			vArgs...,
+		); err == nil {
+			for rows.Next() {
+				var cid string
+				if err := rows.Scan(&cid); err == nil {
+					viewerLiked[cid] = true
+				}
+			}
+			_ = rows.Close()
+		}
+	}
+
+	for _, it := range items {
+		cid, _ := it["cmt_id"].(string)
+		it["like_count"] = likeCounts[cid]
+		it["liked"] = viewerLiked[cid]
+	}
+	return items
+}
+
+// POST /backend-api/posts/:post_id/comments/:cmt_id/like (user permission: posts:write)
+func (h *Handler) LikeComment(c *gin.Context) {
+	userID := auth.UserID(c)
+	postID := c.Param("post_id")
+	cmtID := c.Param("cmt_id")
+	if !id.IsValid(postID, id.Post) || !id.IsValid(cmtID, id.Cmt) {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+	ctx := c.Request.Context()
+	var cmtOwner, cmtBody string
+	if err := h.Store.DB.QueryRowContext(ctx,
+		`SELECT user_id, body FROM post_comments WHERE cmt_id = ? AND post_id = ? AND status = 'active'`,
+		cmtID, postID,
+	).Scan(&cmtOwner, &cmtBody); err != nil {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+
+	res, err := h.Store.DB.ExecContext(ctx,
+		`INSERT IGNORE INTO comment_likes (user_id, cmt_id, created_at) VALUES (?, ?, ?)`,
+		userID, cmtID, time.Now().Unix(),
+	)
+	if err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	if affected, _ := res.RowsAffected(); affected > 0 && h.Notif != nil && cmtOwner != "" && cmtOwner != userID {
+		actorName := h.Notif.ActorDisplayName(ctx, userID)
+		_, _ = h.Notif.Create(ctx, notifications.CreateInput{
+			UserID:      cmtOwner,
+			ActorUserID: userID,
+			Category:    notifications.CategoryInteraction,
+			EventType:   "comment_like",
+			Title:       fmt.Sprintf("%s 赞了你的评论", actorName),
+			Body:        cmtBody,
+			Link:        "/feed/" + postID,
+			TargetType:  "comment",
+			TargetID:    cmtID,
+		})
+	}
+	var count int
+	_ = h.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM comment_likes WHERE cmt_id = ?`, cmtID).Scan(&count)
+	httpx.NoStore(c)
+	c.JSON(http.StatusOK, gin.H{"liked": true, "post_id": postID, "cmt_id": cmtID, "like_count": count})
+}
+
+// DELETE /backend-api/posts/:post_id/comments/:cmt_id/like (user permission: posts:write)
+func (h *Handler) UnlikeComment(c *gin.Context) {
+	userID := auth.UserID(c)
+	postID := c.Param("post_id")
+	cmtID := c.Param("cmt_id")
+	if !id.IsValid(postID, id.Post) || !id.IsValid(cmtID, id.Cmt) {
+		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
+		return
+	}
+	ctx := c.Request.Context()
+	if _, err := h.Store.DB.ExecContext(ctx,
+		`DELETE FROM comment_likes WHERE user_id = ? AND cmt_id = ?`,
+		userID, cmtID,
+	); err != nil {
+		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	var count int
+	_ = h.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM comment_likes WHERE cmt_id = ?`, cmtID).Scan(&count)
+	httpx.NoStore(c)
+	c.JSON(http.StatusOK, gin.H{"liked": false, "post_id": postID, "cmt_id": cmtID, "like_count": count})
+}

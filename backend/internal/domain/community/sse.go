@@ -195,10 +195,17 @@ func (h *Handler) StreamChatEvents(c *gin.Context) {
 			if !open {
 				return
 			}
-			if err := writeSSEFrame(c.Writer, flusher, frame.Event, frame.Data); err != nil {
+			active := h.Store.StreamSessionActive(ctx, auth.SessionID(c))
+			if !active && frame.Event != "session.revoked" {
+				return
+			}
+			if err := writeSSEFrame(c.Writer, flusher, frame.Event, frame.Data); err != nil || !active {
 				return
 			}
 		case <-ticker.C:
+			if !h.Store.StreamSessionActive(ctx, auth.SessionID(c)) {
+				return
+			}
 			if _, err := fmt.Fprint(c.Writer, ": keepalive\n\n"); err != nil {
 				return
 			}

@@ -11,7 +11,6 @@ import (
 
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
 	"github.com/luminet2023/transgender-inlands/backend/internal/config"
-	"github.com/luminet2023/transgender-inlands/backend/internal/mail"
 	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/router"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
@@ -35,17 +34,16 @@ func main() {
 	}
 	defer st.Close()
 
-	verifier, err := auth.NewTokenVerifier(cfg.AuthSecret, cfg.MtfAuthIssuer, cfg.AppURL)
+	verifier, err := auth.NewTokenVerifier(cfg.AuthSecret, config.MtfAuthIssuer, cfg.AppURL)
 	if err != nil {
 		log.Fatalf("token verifier init failed: %v", err)
 	}
-	oidcClient, err := auth.NewOIDCClient(cfg.AuthSecret, cfg.MtfAuthIssuer, cfg.MtfAuthClientID, cfg.MtfAuthClientSecret, cfg.MtfAuthAdminRole)
+	oidcClient, err := auth.NewOIDCClient(cfg.AuthSecret, config.MtfAuthIssuer, cfg.MtfAuthClientID, cfg.MtfAuthClientSecret, cfg.MtfAuthAdminRole)
 	if err != nil {
 		log.Fatalf("oidc client init failed: %v", err)
 	}
 
-	mailer := mail.New(cfg.SMTPAddr, cfg.SMTPFrom)
-	engine := router.New(st, verifier, oidcClient, cfg, mailer)
+	engine := router.New(st, verifier, oidcClient, cfg)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           engine,

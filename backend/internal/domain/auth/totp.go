@@ -185,14 +185,14 @@ func (h *Handler) TotpSetup(c *gin.Context) {
 	h.Store.Audit(ctx, userID, "totp_setup", "")
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{
-		"secret":       secret,
-		"otpauth_url":  totp.URI(secret, account, totpIssuer),
-		"issuer":       totpIssuer,
-		"account":      account,
-		"digits":       totp.Digits,
-		"period":       int(totp.Step / time.Second),
-		"algorithm":    "SHA1",
-		"pending":      true,
+		"secret":      secret,
+		"otpauth_url": totp.URI(secret, account, totpIssuer),
+		"issuer":      totpIssuer,
+		"account":     account,
+		"digits":      totp.Digits,
+		"period":      int(totp.Step / time.Second),
+		"algorithm":   "SHA1",
+		"pending":     true,
 	})
 }
 

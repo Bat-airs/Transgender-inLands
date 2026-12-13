@@ -1,14 +1,13 @@
 // 头像裁切弹窗端到端验证（无头 Chrome + CDP）：选图 → 裁切预览 → 确认 → 上传写回 → 截图
 // 用法：node tests/avatar-crop-ui.mjs
-// 依赖：Docker Compose 全栈（web 8787 / mailsink 8025）、Chrome、有 profiles:write 的账号。
+// 依赖：Docker Compose 全栈、Chrome、有 profiles:write 的账号。
+import { mtfSession } from "./mtf-session.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 const BASE = (process.env.BASE || "http://127.0.0.1:8787").replace(/\/+$/, "");
-const MAILPIT = (process.env.MAILPIT || "http://127.0.0.1:8025").replace(/\/+$/, "");
-const EMAIL = process.env.AVATAR_TEST_EMAIL || "admin@inlands.local";
 const CHROME =
   process.env.CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const PORT = Number(process.env.AVATAR_CDP_PORT || 9337);
@@ -27,75 +26,6 @@ async function test(name, fn) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const cookieHeader = (setCookies) =>
-  (setCookies ?? []).map((c) => c.split(";")[0]).join("; ");
-
-async function getCsrf() {
-  const res = await fetch(`${BASE}/api/auth/csrf`);
-  const body = await res.json();
-  return { token: body.csrfToken, cookie: cookieHeader(res.headers.getSetCookie?.() ?? []) };
-}
-
-async function sendCode() {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const res = await fetch(`${BASE}/backend-api/auth/email/send-code`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: EMAIL }),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (res.status === 200) return;
-    if (res.status === 429) {
-      const waitMs = Math.min(65_000, Math.max(2_000, Number(body.retry_after_ms) || 15_000));
-      console.log(`send-code 限流，${Math.ceil(waitMs / 1000)}s 后重试…`);
-      await sleep(waitMs);
-      continue;
-    }
-    throw new Error(`send-code ${res.status}`);
-  }
-  throw new Error("send-code 多次被限流");
-}
-
-async function waitCode(sinceMs) {
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    const list = await (await fetch(`${MAILPIT}/api/v1/messages?limit=30`)).json();
-    for (const m of list.messages ?? []) {
-      const to = (m.To ?? []).map((t) => String(t.Address ?? "").toLowerCase());
-      if (!to.includes(EMAIL.toLowerCase())) continue;
-      if (sinceMs && m.Created && Date.parse(m.Created) < sinceMs - 5000) continue;
-      const detail = await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json();
-      const match = `${detail.Subject ?? ""}\n${detail.Text ?? ""}`.match(/(?<!\d)(\d{6})(?!\d)/);
-      if (match) return match[1];
-    }
-    await sleep(400);
-  }
-  throw new Error("验证码未到（mailsink）");
-}
-
-async function signIn(code) {
-  const { token, cookie } = await getCsrf();
-  const form = new URLSearchParams({
-    csrfToken: token,
-    callbackUrl: `${BASE}/account`,
-    email: EMAIL,
-    code,
-  });
-  const res = await fetch(`${BASE}/api/auth/callback/credentials`, {
-    method: "POST",
-    redirect: "manual",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
-    body: form.toString(),
-  });
-  assert.equal(res.status, 302, `signin status ${res.status}`);
-  const payload = (res.headers.getSetCookie?.() ?? []).find((c) =>
-    c.includes("authjs.session-token"),
-  );
-  assert.ok(payload, "no authjs.session-token");
-  const [name, ...rest] = payload.split(";")[0].split("=");
-  return { name, value: rest.join("=") };
-}
-
 function makeCdp(ws) {
   let id = 0;
   const pending = new Map();
@@ -180,16 +110,7 @@ async function startChrome() {
 }
 
 // ---------- 登录 ----------
-const sentAt = Date.now();
-await sendCode();
-const code = await waitCode(sentAt);
-const sessionCookie = await signIn(code);
-const sessionRes = await fetch(`${BASE}/api/auth/session`, {
-  headers: { Cookie: `${sessionCookie.name}=${sessionCookie.value}` },
-});
-const session = await sessionRes.json();
-assert.ok(session.accessToken, "no accessToken");
-console.log("logged in as", session.user?.email);
+const sessionCookie = await mtfSession(BASE);
 
 const { proc, page } = await startChrome();
 let ws;
@@ -355,14 +276,14 @@ try {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${session.accessToken}`,
+        Authorization: `Bearer ${sessionCookie.token}`,
       },
       body: JSON.stringify({ avatar: "" }),
     });
     assert.equal(res.status, 200);
     const s = await (
       await fetch(`${BASE}/api/auth/session`, {
-        headers: { Cookie: `${sessionCookie.name}=${sessionCookie.value}` },
+        headers: { Cookie: sessionCookie.cookie },
       })
     ).json();
     assert.equal(s.user?.avatar, null);

@@ -1,5 +1,6 @@
 import { hkdfSync, randomBytes } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
+import { MTF_AUTH_ISSUER } from "./mtf-auth.server";
 import {
   isProjectIdentifier,
   type ProjectIdentifierPrefix,
@@ -41,17 +42,13 @@ export type BackendServiceScope =
   | "session:revoke"
   | "auth:oidc:logout"
   | "auth:profile:read"
-  | "auth:profile:refresh"
-  | "auth:email";
+  | "auth:profile:refresh";
 
 export function projectTokenIdentity(): { issuer: string; audience: string } {
-  const issuer = (
-    process.env.MTF_AUTH_ISSUER?.trim() || "https://auth.mtf.mom/realms/prod"
-  ).replace(/\/+$/, "");
   const audience = (
     process.env.APP_URL?.trim() || "http://127.0.0.1:3000"
   ).replace(/\/+$/, "");
-  return { issuer, audience };
+  return { issuer: MTF_AUTH_ISSUER, audience };
 }
 
 const BASE62_ALPHABET =

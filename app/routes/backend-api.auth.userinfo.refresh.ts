@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { getServerSession } from "~/lib/server/auth.server";
+import { readAppSession } from "~/lib/server/auth.server";
 import {
   BackendAuthError,
   readBackendUserInfo,
@@ -38,7 +38,8 @@ async function handle(request: Request, refresh: boolean) {
     }
   }
 
-  const session = await getServerSession(request);
+  const session = await readAppSession(request);
+  if (session?.appeal_status) return errorJson(403, "account_banned");
   if (!session) {
     return errorJson(401, "invalid_token");
   }

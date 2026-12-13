@@ -17,14 +17,14 @@ func mustEval(t *testing.T, src string, vars map[string]float64) bool {
 
 func TestEvalBasic(t *testing.T) {
 	vars := map[string]float64{
-		"posts_total":      2,
-		"comments_total":   0,
-		"signin_total":     7,
-		"signin_streak":    3,
-		"coin_balance":     25,
+		"posts_total":       2,
+		"comments_total":    0,
+		"signin_total":      7,
+		"signin_streak":     3,
+		"coin_balance":      25,
 		"days_since_signup": 5,
-		"is_newcomer":      1,
-		"profile_complete": 1,
+		"is_newcomer":       1,
+		"profile_complete":  1,
 	}
 	cases := []struct {
 		expr string

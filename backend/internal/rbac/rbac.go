@@ -6,12 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 	"slices"
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
 
 // 角色编码（稳定标识）
@@ -31,7 +30,6 @@ const (
 	PermProfileReadSelf   = "profile:read:self"
 	PermGateQuizTake      = "gate:quiz:take"
 	PermTicketsUse        = "tickets:use"
-
 	// 门禁解锁权限（member 及以上角色拥有）
 	PermProfileWriteSelf = "profile:write:self"
 	PermPostsWrite       = "posts:write"
@@ -40,7 +38,6 @@ const (
 	PermSocialUse        = "social:use"
 	PermChatUse          = "chat:use"
 	PermCoinsUse         = "coins:use"
-
 	// 后台分级权限（对齐原版 legacy-workers/src/perms.js）
 	PermAdminAccess     = "admin:access"
 	PermAdminReview     = "admin:review"
@@ -51,7 +48,6 @@ const (
 	PermAdminRBACManage = "admin:rbac:manage"
 	PermAdminRBACRoot   = "admin:rbac:root"
 )
-
 const (
 	LevelRootAdmin   = 0
 	LevelSuperAdmin  = 1
@@ -59,8 +55,7 @@ const (
 	LevelReviewer    = 3
 	LevelMember      = 10
 	LevelPendingGate = 20
-
-	cacheTTL = 30 * time.Second
+	cacheTTL         = 30 * time.Second
 )
 
 type RoleSpec struct {
@@ -70,7 +65,6 @@ type RoleSpec struct {
 	Description string   `json:"description"`
 	Permissions []string `json:"permissions"`
 }
-
 type PermissionSpec struct {
 	Code        string `json:"perm_code"`
 	Category    string `json:"category"`
@@ -84,7 +78,6 @@ var AllPermissions = []PermissionSpec{
 	{Code: PermProfileReadSelf, Category: "profile", Name: "查看自身资料", Description: "查看自己的资料、准入状态与账号信息"},
 	{Code: PermGateQuizTake, Category: "gate", Name: "准入答题", Description: "抽取与提交准入测试试卷"},
 	{Code: PermTicketsUse, Category: "tickets", Name: "工单支持", Description: "提交与查看个人支持/申诉工单"},
-
 	{Code: PermProfileWriteSelf, Category: "profile", Name: "编辑个人资料", Description: "修改岛内资料、个人主页与紧急隐身"},
 	{Code: PermPostsWrite, Category: "posts", Name: "广场发帖与评论", Description: "发布/编辑/删除帖子、评论与草稿"},
 	{Code: PermFilesUpload, Category: "posts", Name: "上传媒体附件", Description: "上传帖子图片或媒体文件"},
@@ -92,7 +85,6 @@ var AllPermissions = []PermissionSpec{
 	{Code: PermSocialUse, Category: "social", Name: "好友与举报", Description: "发送好友申请、查看好友与提交举报"},
 	{Code: PermChatUse, Category: "chat", Name: "消息聊天", Description: "发起私信、收发聊天消息与订阅实时流"},
 	{Code: PermCoinsUse, Category: "coins", Name: "鱼板币与签到", Description: "查看鱼板币余额流水与每日签到"},
-
 	{Code: PermAdminAccess, Category: "admin", Name: "进入管理后台", Description: "访问管理后台概览与只读面板"},
 	{Code: PermAdminReview, Category: "admin", Name: "审核中心", Description: "处理资料审核与举报分诊"},
 	{Code: PermAdminContent, Category: "admin", Name: "内容巡查", Description: "管理广场内容与主页巡查"},
@@ -102,7 +94,6 @@ var AllPermissions = []PermissionSpec{
 	{Code: PermAdminRBACManage, Category: "rbac", Name: "角色权限管理", Description: "管理普通用户、审核员与管理员的角色分配"},
 	{Code: PermAdminRBACRoot, Category: "rbac", Name: "超管账号管理", Description: "授予或撤销超级管理员（rootadmin）角色"},
 }
-
 var (
 	pendingGatePerms = []string{
 		PermAuthSessionManage,
@@ -186,7 +177,6 @@ var AllRoles = []RoleSpec{
 		Permissions: pendingGatePerms,
 	},
 }
-
 var roleSpecByCode = func() map[string]RoleSpec {
 	m := make(map[string]RoleSpec, len(AllRoles))
 	for _, r := range AllRoles {
@@ -194,7 +184,6 @@ var roleSpecByCode = func() map[string]RoleSpec {
 	}
 	return m
 }()
-
 var gateProtectedPerms = map[string]bool{
 	PermProfileWriteSelf: true,
 	PermPostsWrite:       true,
@@ -209,12 +198,10 @@ func IsValidRole(code string) bool {
 	_, ok := roleSpecByCode[code]
 	return ok
 }
-
 func IsAdminRole(code string) bool {
 	spec, ok := roleSpecByCode[code]
 	return ok && spec.Level <= LevelReviewer
 }
-
 func IsGatePermission(perm string) bool {
 	return gateProtectedPerms[perm]
 }
@@ -235,7 +222,6 @@ func (s *Snapshot) HasPermission(perm string) bool {
 	}
 	return slices.Contains(s.Permissions, perm)
 }
-
 func (s *Snapshot) HasRole(role string) bool {
 	if s == nil {
 		return false
@@ -286,7 +272,6 @@ func NormalizeRoleSet(roles []string) ([]string, error) {
 	})
 	return out, nil
 }
-
 func minLevelOf(roles []string) int {
 	best := LevelPendingGate
 	for _, c := range roles {
@@ -314,24 +299,20 @@ func CanManageRoleChange(actor *Snapshot, targetUserID string, targetCurrentRole
 	if actor.UserID == targetUserID {
 		return errors.New("不能修改自己的角色权限，以防自锁")
 	}
-
 	curNorm, _ := NormalizeRoleSet(targetCurrentRoles)
 	nextNorm, err := NormalizeRoleSet(targetNextRoles)
 	if err != nil {
 		return err
 	}
-
 	curHasRoot := slices.Contains(curNorm, RoleRootAdmin)
 	nextHasRoot := slices.Contains(nextNorm, RoleRootAdmin)
 	canTouchRoot := actor.HasPermission(PermAdminRBACRoot)
-
 	if (curHasRoot || nextHasRoot) && !canTouchRoot {
 		return errors.New("只有超级管理员（rootadmin）可以操作超级管理员角色")
 	}
 	if curHasRoot && !nextHasRoot && rootAdminCount <= 1 {
 		return errors.New("至少要保留一个超级管理员（rootadmin）")
 	}
-
 	// 非 rootadmin（如 superadmin）只能管理严格低于自己层级的目标，且不能赋予不低于自己层级的角色
 	if !canTouchRoot {
 		targetCurLevel := minLevelOf(curNorm)
@@ -355,11 +336,9 @@ type Service struct {
 func NewService(st *store.Store) *Service {
 	return &Service{Store: st}
 }
-
 func (s *Service) cacheKey(userID string) string {
 	return s.Store.RedisPrefix + "rbac:user:" + userID
 }
-
 func (s *Service) InvalidateUser(ctx context.Context, userID string) {
 	if s == nil || s.Store == nil || s.Store.Redis == nil || userID == "" {
 		return
@@ -370,7 +349,6 @@ func (s *Service) InvalidateUser(ctx context.Context, userID string) {
 // EnsureSeeded 幂等播种系统角色、权限映射，并为存量用户平滑回填初始角色。
 func (s *Service) EnsureSeeded(ctx context.Context) error {
 	now := time.Now().Unix()
-
 	for _, r := range AllRoles {
 		if _, err := s.Store.DB.ExecContext(ctx,
 			`INSERT INTO rbac_roles (role_code, name, level, is_system, description, created_at)
@@ -381,7 +359,6 @@ func (s *Service) EnsureSeeded(ctx context.Context) error {
 			return fmt.Errorf("seed rbac_roles(%s): %w", r.Code, err)
 		}
 	}
-
 	for _, p := range AllPermissions {
 		if _, err := s.Store.DB.ExecContext(ctx,
 			`INSERT INTO rbac_permissions (perm_code, category, name, description)
@@ -392,7 +369,6 @@ func (s *Service) EnsureSeeded(ctx context.Context) error {
 			return fmt.Errorf("seed rbac_permissions(%s): %w", p.Code, err)
 		}
 	}
-
 	for _, r := range AllRoles {
 		// 代码矩阵是系统角色的唯一真源：先清掉库里多出来的历史权限（例如
 		// 早期 reviewer 与 admin 完全同权），再按矩阵写入（2026-12-13 审计 §6）。
@@ -410,7 +386,6 @@ func (s *Service) EnsureSeeded(ctx context.Context) error {
 			}
 		}
 	}
-
 	// 存量用户平滑回填：
 	// 1) users.is_admin = 1 且尚无任意后台角色 -> 授予 rootadmin + member
 	rows, err := s.Store.DB.QueryContext(ctx, `SELECT user_id, is_admin, gate_passed, status FROM users WHERE status <> 'deleted'`)
@@ -418,7 +393,6 @@ func (s *Service) EnsureSeeded(ctx context.Context) error {
 		return fmt.Errorf("backfill rbac users query: %w", err)
 	}
 	defer rows.Close()
-
 	type userRow struct {
 		userID     string
 		isAdmin    bool
@@ -432,7 +406,6 @@ func (s *Service) EnsureSeeded(ctx context.Context) error {
 			users = append(users, u)
 		}
 	}
-
 	for _, u := range users {
 		var existingCount int
 		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM rbac_user_roles WHERE user_id = ?`, u.userID).Scan(&existingCount)
@@ -492,7 +465,6 @@ func (s *Service) ResolveUser(ctx context.Context, userID string) (*Snapshot, er
 	if userID == "" {
 		return nil, errors.New("empty user_id")
 	}
-
 	if s.Store.Redis != nil {
 		if raw, err := s.Store.Redis.Get(ctx, s.cacheKey(userID)).Result(); err == nil && raw != "" {
 			var snap Snapshot
@@ -501,7 +473,6 @@ func (s *Service) ResolveUser(ctx context.Context, userID string) (*Snapshot, er
 			}
 		}
 	}
-
 	roles, err := s.ListUserRoles(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -521,7 +492,6 @@ func (s *Service) ResolveUser(ctx context.Context, userID string) (*Snapshot, er
 			roles = []string{RolePendingGate}
 		}
 	}
-
 	permSet := make(map[string]bool)
 	placeholders := make([]string, len(roles))
 	args := make([]any, len(roles))
@@ -542,17 +512,14 @@ func (s *Service) ResolveUser(ctx context.Context, userID string) (*Snapshot, er
 			}
 		}
 	}
-
 	perms := make([]string, 0, len(permSet))
 	for p := range permSet {
 		perms = append(perms, p)
 	}
 	sort.Strings(perms)
-
 	minLevel := minLevelOf(roles)
 	isAdmin := minLevel <= LevelReviewer
 	gatePassed := isAdmin || slices.Contains(roles, RoleMember)
-
 	snap := &Snapshot{
 		UserID:      userID,
 		Roles:       roles,
@@ -561,7 +528,6 @@ func (s *Service) ResolveUser(ctx context.Context, userID string) (*Snapshot, er
 		IsAdmin:     isAdmin,
 		GatePassed:  gatePassed,
 	}
-
 	if s.Store.Redis != nil {
 		if encoded, err := json.Marshal(snap); err == nil {
 			_ = s.Store.Redis.Set(ctx, s.cacheKey(userID), string(encoded), cacheTTL).Err()
@@ -569,7 +535,6 @@ func (s *Service) ResolveUser(ctx context.Context, userID string) (*Snapshot, er
 	}
 	return snap, nil
 }
-
 func (s *Service) ListUserRoles(ctx context.Context, userID string) ([]string, error) {
 	rows, err := s.Store.DB.QueryContext(ctx,
 		`SELECT ur.role_code
@@ -653,7 +618,6 @@ func (s *Service) EnsureInitialRoles(ctx context.Context, userID string, hasOidc
 		s.InvalidateUser(ctx, userID)
 		return nil
 	}
-
 	// 已有用户：仅当 OIDC 明确携带管理员声明时同步升降级（若本地已是 rootadmin/superadmin 则保留更高级别）
 	if hasOidcAdminClaim {
 		hasAnyAdmin := false
@@ -690,46 +654,6 @@ func (s *Service) EnsureInitialRoles(ctx context.Context, userID string, hasOidc
 	}
 	return nil
 }
-
-// EnsureBootstrapAdmin 在库内尚无任何 rootadmin 时，把首次以 BOOTSTRAP_ADMIN_EMAIL 注册的用户
-// 直接提升为 rootadmin + member（跳过准入门禁），保证新部署立刻有人能进管理后台。
-// 已有 rootadmin 时为空操作，避免重复提权。
-func (s *Service) EnsureBootstrapAdmin(ctx context.Context, userID string) error {
-	rootCount, err := s.CountRootAdmins(ctx)
-	if err != nil {
-		return err
-	}
-	if rootCount > 0 {
-		return nil
-	}
-	now := time.Now().Unix()
-	if _, err := s.Store.DB.ExecContext(ctx,
-		`INSERT IGNORE INTO rbac_user_roles (user_id, role_code, granted_by, reason, created_at) VALUES (?, ?, 'bootstrap', 'bootstrap_admin', ?)`,
-		userID, RoleRootAdmin, now,
-	); err != nil {
-		return err
-	}
-	if _, err := s.Store.DB.ExecContext(ctx,
-		`INSERT IGNORE INTO rbac_user_roles (user_id, role_code, granted_by, reason, created_at) VALUES (?, ?, 'bootstrap', 'bootstrap_admin_member', ?)`,
-		userID, RoleMember, now,
-	); err != nil {
-		return err
-	}
-	if _, err := s.Store.DB.ExecContext(ctx,
-		`UPDATE users SET is_admin = 1, gate_passed = 1, updated_at = ? WHERE user_id = ?`,
-		now, userID,
-	); err != nil {
-		return err
-	}
-	_, _ = s.Store.DB.ExecContext(ctx,
-		`DELETE FROM rbac_user_roles WHERE user_id = ? AND role_code = ?`,
-		userID, RolePendingGate,
-	)
-	s.InvalidateUser(ctx, userID)
-	s.Store.Audit(ctx, userID, "bootstrap_admin", "email")
-	return nil
-}
-
 func (s *Service) CountRootAdmins(ctx context.Context) (int, error) {
 	var n int
 	err := s.Store.DB.QueryRowContext(ctx,
@@ -759,17 +683,14 @@ func (s *Service) SetUserRoles(ctx context.Context, actor *Snapshot, targetUserI
 	if err != nil {
 		return nil, err
 	}
-
 	now := time.Now().Unix()
 	isAdmin := minLevelOf(nextNorm) <= LevelReviewer
 	gatePassed := isAdmin || slices.Contains(nextNorm, RoleMember)
-
 	tx, err := s.Store.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-
 	if _, err := tx.ExecContext(ctx, `DELETE FROM rbac_user_roles WHERE user_id = ?`, targetUserID); err != nil {
 		return nil, err
 	}
@@ -790,7 +711,6 @@ func (s *Service) SetUserRoles(ctx context.Context, actor *Snapshot, targetUserI
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-
 	s.InvalidateUser(ctx, targetUserID)
 	s.Store.Audit(ctx, actor.UserID, "rbac_set_roles", targetUserID+":"+strings.Join(nextNorm, ","))
 	return s.ResolveUser(ctx, targetUserID)
@@ -812,7 +732,6 @@ func (s *Service) ListRoleCatalog(ctx context.Context) ([]RoleSpec, []Permission
 			roles = append(roles, r)
 		}
 	}
-
 	permRows, err := s.Store.DB.QueryContext(ctx,
 		`SELECT role_code, perm_code FROM rbac_role_permissions ORDER BY perm_code ASC`,
 	)
@@ -832,6 +751,5 @@ func (s *Service) ListRoleCatalog(ctx context.Context) ([]RoleSpec, []Permission
 			}
 		}
 	}
-
 	return roles, AllPermissions, nil
 }

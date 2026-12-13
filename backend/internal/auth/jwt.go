@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	AccessTokenKeySalt       = "transgender-inlands:project-api-access:v1"
-	AccessTokenKeyInfo       = "HS256 signed API access token"
-	AccessTokenMaxAgeSeconds = 15 * 60
+	AccessTokenKeySalt        = "transgender-inlands:project-api-access:v1"
+	AccessTokenKeyInfo        = "HS256 signed API access token"
+	AccessTokenMaxAgeSeconds  = 15 * 60
 	ServiceTokenMaxAgeSeconds = 60
 )
 

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -11,15 +12,22 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
 	"github.com/luminet2023/transgender-inlands/backend/internal/coinexpr"
+	"github.com/luminet2023/transgender-inlands/backend/internal/domain/notifications"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
 	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
 
+type ChatPublisher interface {
+	Publish(ctx context.Context, targetUserIDs []string, event string, payload any)
+}
+
 type Handler struct {
-	Store *store.Store
-	RBAC  *rbac.Service
+	Store   *store.Store
+	RBAC    *rbac.Service
+	Notif   *notifications.Service
+	ChatHub ChatPublisher
 }
 
 func nsPtr(ns sql.NullString) *string {
@@ -85,18 +93,23 @@ func (h *Handler) ListUsers(c *gin.Context) {
 	if statusFilter == "active" || statusFilter == "hidden" || statusFilter == "banned" {
 		where += ` AND status = ?`
 		args = append(args, statusFilter)
+	} else if statusFilter == "pending_appeal" {
+		where += ` AND a.appeal_status = 'pending'`
 	} else if statusFilter == "pending_review" {
 		where += ` AND status = 'active' AND reviewed = 0`
 	}
 	if kw != "" {
 		like := "%" + kw + "%"
-		where += ` AND (user_id LIKE ? OR name LIKE ? OR display_name LIKE ? OR email LIKE ? OR city LIKE ?)`
+		where += ` AND (u.user_id LIKE ? OR name LIKE ? OR display_name LIKE ? OR email LIKE ? OR city LIKE ?)`
 		args = append(args, like, like, like, like, like)
 	}
 
 	rows, err := h.Store.DB.QueryContext(ctx,
-		`SELECT user_id, name, display_name, email, avatar, city, region, status, reviewed, gate_passed, is_admin, coin_balance, created_at
-		 FROM users WHERE `+where+` ORDER BY created_at DESC LIMIT 100`,
+		`SELECT u.user_id, name, display_name, email, avatar, city, region, status, reviewed, gate_passed, is_admin, coin_balance, created_at,
+                a.suspension_id, a.appeal_status, a.appeal_text, a.submitted_at
+         FROM users u LEFT JOIN account_suspensions a ON a.active_user_id = u.user_id
+         WHERE `+where+` ORDER BY IF(a.appeal_status = 'pending', 0, 1),
+         IF(a.appeal_status = 'pending', a.submitted_at, NULL), created_at DESC LIMIT 100`,
 		args...,
 	)
 	if err != nil {
@@ -108,41 +121,52 @@ func (h *Handler) ListUsers(c *gin.Context) {
 	items := make([]gin.H, 0)
 	for rows.Next() {
 		var uid, city, region, st string
-		var name, dname, email, avatar sql.NullString
+		var name, dname, email, avatar, suspensionID, appealStatus, appealText sql.NullString
+		var submittedAt *int64
 		var reviewed, gatePassed, isAdmin bool
 		var coins int
 		var createdAt int64
-		if err := rows.Scan(&uid, &name, &dname, &email, &avatar, &city, &region, &st, &reviewed, &gatePassed, &isAdmin, &coins, &createdAt); err == nil {
-			var userRoles []string
-			if h.RBAC != nil {
-				userRoles, _ = h.RBAC.ListUserRoles(ctx, uid)
-			}
-			if len(userRoles) == 0 {
-				if isAdmin {
-					userRoles = []string{rbac.RoleAdmin, rbac.RoleMember}
-				} else if gatePassed {
-					userRoles = []string{rbac.RoleMember}
-				} else {
-					userRoles = []string{rbac.RolePendingGate}
-				}
-			}
-			items = append(items, gin.H{
-				"user_id":      uid,
-				"name":         nsPtr(name),
-				"display_name": nsPtr(dname),
-				"email":        nsPtr(email),
-				"avatar":       nsPtr(avatar),
-				"city":         city,
-				"region":       region,
-				"status":       st,
-				"reviewed":     reviewed,
-				"gate_passed":  gatePassed,
-				"is_admin":     isAdmin,
-				"roles":        userRoles,
-				"coin_balance": coins,
-				"created_at":   createdAt,
-			})
+		if err := rows.Scan(&uid, &name, &dname, &email, &avatar, &city, &region, &st, &reviewed, &gatePassed, &isAdmin, &coins, &createdAt, &suspensionID, &appealStatus, &appealText, &submittedAt); err != nil {
+			httpx.SendDetailError(c, 500, "internal_error")
+			return
 		}
+		var userRoles []string
+		if h.RBAC != nil {
+			userRoles, _ = h.RBAC.ListUserRoles(ctx, uid)
+		}
+		if len(userRoles) == 0 {
+			if isAdmin {
+				userRoles = []string{rbac.RoleAdmin, rbac.RoleMember}
+			} else if gatePassed {
+				userRoles = []string{rbac.RoleMember}
+			} else {
+				userRoles = []string{rbac.RolePendingGate}
+			}
+		}
+		items = append(items, gin.H{
+			"user_id":       uid,
+			"name":          nsPtr(name),
+			"display_name":  nsPtr(dname),
+			"email":         nsPtr(email),
+			"avatar":        nsPtr(avatar),
+			"city":          city,
+			"region":        region,
+			"status":        st,
+			"suspension_id": nsPtr(suspensionID),
+			"appeal_status": nsPtr(appealStatus),
+			"appeal_text":   nsPtr(appealText),
+			"submitted_at":  submittedAt,
+			"reviewed":      reviewed,
+			"gate_passed":   gatePassed,
+			"is_admin":      isAdmin,
+			"roles":         userRoles,
+			"coin_balance":  coins,
+			"created_at":    createdAt,
+		})
+	}
+	if rows.Err() != nil {
+		httpx.SendDetailError(c, 500, "internal_error")
+		return
 	}
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{"users": items})
@@ -157,9 +181,11 @@ func (h *Handler) PatchUser(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Status     *string `json:"status"`
-		Reviewed   *bool   `json:"reviewed"`
-		GatePassed *bool   `json:"gate_passed"`
+		Status       *string `json:"status"`
+		SuspensionID string  `json:"suspension_id"`
+		Decision     string  `json:"appeal_decision"`
+		Reviewed     *bool   `json:"reviewed"`
+		GatePassed   *bool   `json:"gate_passed"`
 	}
 	if !httpx.BindJSONStrict(c, &req, true) {
 		return
@@ -173,6 +199,14 @@ func (h *Handler) PatchUser(c *gin.Context) {
 		}
 		if s == "banned" && targetID == actorID {
 			v.Add("status", "invalid_target", "不能封禁当前管理员自己")
+		}
+	}
+	if req.Decision != "" || req.SuspensionID != "" {
+		if !id.IsValid(req.SuspensionID, id.Susp) {
+			v.Add("suspension_id", "invalid_id", "暂停记录标识无效")
+		}
+		if (req.Decision != "approved" && req.Decision != "rejected") || req.Status != nil || req.Reviewed != nil || req.GatePassed != nil || targetID == actorID {
+			v.Add("appeal_decision", "invalid_request", "请单独提交对其他成员的申诉决定")
 		}
 	}
 	if v.HasErrors() {
@@ -190,11 +224,50 @@ func (h *Handler) PatchUser(c *gin.Context) {
 			return
 		}
 	}
+	tx, err := h.Store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		httpx.SendDetailError(c, 500, "internal_error")
+		return
+	}
+	defer tx.Rollback()
+	var current string
+	err = tx.QueryRowContext(ctx, `SELECT status FROM users WHERE user_id = ? AND status <> 'deleted' FOR UPDATE`, targetID).Scan(&current)
+	if err == sql.ErrNoRows {
+		httpx.SendDetailError(c, 404, "not_found")
+		return
+	}
+	if err != nil {
+		httpx.SendDetailError(c, 500, "internal_error")
+		return
+	}
+	now := time.Now().Unix()
 	sets := []string{"updated_at = ?"}
-	args := []any{time.Now().Unix()}
-	if req.Status != nil {
+	args := []any{now}
+	action := "admin_user_patch"
+	var revoked []string
+	if req.Status != nil || req.Decision != "" {
+		next := current
+		if req.Status != nil {
+			next = strings.TrimSpace(*req.Status)
+		}
+		next, action, err = changeSuspension(ctx, tx, actorID, targetID, current, next, req.SuspensionID, req.Decision, now)
+		if err == errSuspensionChanged {
+			httpx.SendDetailError(c, 409, "suspension_changed")
+			return
+		}
+		if err != nil {
+			httpx.SendDetailError(c, 500, "internal_error")
+			return
+		}
+		if (current == "banned") != (next == "banned") {
+			revoked, err = revokeSessions(ctx, tx, targetID, now)
+			if err != nil {
+				httpx.SendDetailError(c, 500, "internal_error")
+				return
+			}
+		}
 		sets = append(sets, "status = ?")
-		args = append(args, strings.TrimSpace(*req.Status))
+		args = append(args, next)
 	}
 	if req.Reviewed != nil {
 		sets = append(sets, "reviewed = ?")
@@ -206,14 +279,13 @@ func (h *Handler) PatchUser(c *gin.Context) {
 	}
 	args = append(args, targetID)
 
-	res, err := h.Store.DB.ExecContext(ctx, `UPDATE users SET `+strings.Join(sets, ", ")+` WHERE user_id = ?`, args...)
-	if err != nil {
+	_, err = tx.ExecContext(ctx, `UPDATE users SET `+strings.Join(sets, ", ")+` WHERE user_id = ?`, args...)
+	if err != nil || tx.Commit() != nil {
 		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
-		return
+	if len(revoked) > 0 {
+		h.publishSessionRevocations(ctx, targetID, revoked, action)
 	}
 	// 当管理员直接开关 gate_passed 时同步 RBAC 门禁角色并刷新权限缓存
 	if req.GatePassed != nil && h.RBAC != nil {
@@ -250,7 +322,7 @@ func (h *Handler) PatchUser(c *gin.Context) {
 		}
 		h.RBAC.InvalidateUser(ctx, targetID)
 	}
-	h.Store.Audit(ctx, actorID, "admin_user_patch", targetID)
+	h.Store.Audit(ctx, actorID, action, targetID)
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{"updated": true, "user_id": targetID})
 }
@@ -388,8 +460,11 @@ func (h *Handler) HandleReport(c *gin.Context) {
 func (h *Handler) ListTickets(c *gin.Context) {
 	ctx := c.Request.Context()
 	rows, err := h.Store.DB.QueryContext(ctx,
-		`SELECT t.ticket_id, t.user_id, u.display_name, u.name, t.subject, t.status, t.created_at, t.updated_at,
-		        (SELECT m.body FROM ticket_messages m WHERE m.ticket_id = t.ticket_id ORDER BY m.created_at DESC LIMIT 1) AS last_body
+		`SELECT t.ticket_id, COALESCE(t.conv_id, ''), t.user_id, u.display_name, u.name, t.subject, t.status, t.created_at, t.updated_at,
+		        COALESCE(
+		          (SELECT cm.body FROM chat_messages cm WHERE cm.conv_id = t.conv_id AND cm.recalled = 0 ORDER BY cm.created_at DESC, cm.msg_id DESC LIMIT 1),
+		          (SELECT m.body FROM ticket_messages m WHERE m.ticket_id = t.ticket_id ORDER BY m.created_at DESC LIMIT 1)
+		        ) AS last_body
 		 FROM tickets t
 		 LEFT JOIN users u ON u.user_id = t.user_id
 		 ORDER BY CASE t.status WHEN 'open' THEN 0 ELSE 1 END, t.updated_at DESC LIMIT 100`,
@@ -401,16 +476,17 @@ func (h *Handler) ListTickets(c *gin.Context) {
 	defer rows.Close()
 	items := make([]gin.H, 0)
 	for rows.Next() {
-		var tid, uid, subject, st string
+		var tid, convID, uid, subject, st string
 		var dname, uname, lastBody sql.NullString
 		var createdAt, updatedAt int64
-		if err := rows.Scan(&tid, &uid, &dname, &uname, &subject, &st, &createdAt, &updatedAt, &lastBody); err == nil {
+		if err := rows.Scan(&tid, &convID, &uid, &dname, &uname, &subject, &st, &createdAt, &updatedAt, &lastBody); err == nil {
 			author := nsPtr(dname)
 			if author == nil {
 				author = nsPtr(uname)
 			}
 			items = append(items, gin.H{
 				"ticket_id":   tid,
+				"conv_id":     convID,
 				"user_id":     uid,
 				"author_name": author,
 				"subject":     subject,
@@ -451,26 +527,99 @@ func (h *Handler) ReplyTicket(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	var exists int
-	if err := h.Store.DB.QueryRowContext(ctx, `SELECT 1 FROM tickets WHERE ticket_id = ?`, ticketID).Scan(&exists); err != nil {
+	var ticketOwner, ticketSubject, convID string
+	if err := h.Store.DB.QueryRowContext(ctx, `SELECT user_id, subject, COALESCE(conv_id, '') FROM tickets WHERE ticket_id = ?`, ticketID).Scan(&ticketOwner, &ticketSubject, &convID); err != nil {
 		httpx.SendDetailError(c, http.StatusNotFound, "not_found")
 		return
 	}
 	now := time.Now().Unix()
+	var chatMsgID string
 	if body != "" {
 		_, _ = h.Store.DB.ExecContext(ctx,
 			`INSERT INTO ticket_messages (msg_id, ticket_id, sender_user_id, is_admin, body, created_at) VALUES (?, ?, ?, 1, ?, ?)`,
-			id.MustNew(id.Msg), ticketID, actorID, body, now,
+			id.MustNew(id.Tmsg), ticketID, actorID, body, now,
 		)
+		if convID != "" {
+			chatMsgID = id.MustNew(id.Msg)
+			_, _ = h.Store.DB.ExecContext(ctx,
+				`INSERT IGNORE INTO chat_members (conv_id, user_id, role, last_read_at, joined_at) VALUES (?, ?, 'admin', ?, ?)`,
+				convID, actorID, now, now,
+			)
+			_, _ = h.Store.DB.ExecContext(ctx,
+				`INSERT INTO chat_messages (msg_id, conv_id, sender_user_id, body, created_at) VALUES (?, ?, ?, ?, ?)`,
+				chatMsgID, convID, actorID, body, now,
+			)
+			_, _ = h.Store.DB.ExecContext(ctx, `UPDATE conversations SET updated_at = ? WHERE conv_id = ?`, now, convID)
+		}
 	}
 	nextStatus := "open"
 	if req.Close {
 		nextStatus = "closed"
 	}
 	_, _ = h.Store.DB.ExecContext(ctx, `UPDATE tickets SET status = ?, updated_at = ? WHERE ticket_id = ?`, nextStatus, now, ticketID)
+	if convID != "" && h.ChatHub != nil {
+		memberIDs := []string{ticketOwner, actorID}
+		if mRows, err := h.Store.DB.QueryContext(ctx, `SELECT user_id FROM chat_members WHERE conv_id = ?`, convID); err == nil {
+			for mRows.Next() {
+				var mid string
+				if err := mRows.Scan(&mid); err == nil && mid != "" {
+					memberIDs = append(memberIDs, mid)
+				}
+			}
+			_ = mRows.Close()
+		}
+		if chatMsgID != "" {
+			var dname, uname, avatar sql.NullString
+			_ = h.Store.DB.QueryRowContext(ctx, `SELECT display_name, name, avatar FROM users WHERE user_id = ?`, actorID).Scan(&dname, &uname, &avatar)
+			sname := nsPtr(dname)
+			if sname == nil {
+				sname = nsPtr(uname)
+			}
+			h.ChatHub.Publish(ctx, memberIDs, "message.created", gin.H{
+				"msg_id":            chatMsgID,
+				"conv_id":           convID,
+				"sender_user_id":    actorID,
+				"sender_name":       sname,
+				"sender_avatar":     nsPtr(avatar),
+				"sender_is_support": actorID != ticketOwner,
+				"body":              body,
+				"created_at":        now,
+			})
+		}
+		if req.Close {
+			h.ChatHub.Publish(ctx, memberIDs, "ticket.updated", gin.H{
+				"ticket_id":  ticketID,
+				"conv_id":    convID,
+				"status":     nextStatus,
+				"updated_at": now,
+			})
+		}
+	}
 	h.Store.Audit(ctx, actorID, "admin_ticket_reply", ticketID)
+	if h.Notif != nil && ticketOwner != "" {
+		msgBody := body
+		if msgBody == "" {
+			msgBody = "管理员已关闭该工单。"
+		}
+		targetLink := "/tickets"
+		if convID != "" {
+			targetLink = "/chat?conv=" + convID
+		}
+		_, _ = h.Notif.Create(ctx, notifications.CreateInput{
+			UserID:      ticketOwner,
+			ActorUserID: actorID,
+			Category:    notifications.CategorySystem,
+			EventType:   "ticket_reply",
+			Title:       "你的工单《" + strings.TrimSpace(ticketSubject) + "》有新回复",
+			Body:        msgBody,
+			Link:        targetLink,
+			TargetType:  "ticket",
+			TargetID:    ticketID,
+			AllowSelf:   true,
+		})
+	}
 	httpx.NoStore(c)
-	c.JSON(http.StatusOK, gin.H{"ticket_id": ticketID, "status": nextStatus})
+	c.JSON(http.StatusOK, gin.H{"ticket_id": ticketID, "conv_id": convID, "status": nextStatus})
 }
 
 // GET /backend-api/admin/config (admin:read)
@@ -700,6 +849,21 @@ func (h *Handler) SetUserRoles(c *gin.Context) {
 	if err != nil {
 		httpx.SendDetailError(c, http.StatusForbidden, err.Error())
 		return
+	}
+
+	if h.Notif != nil {
+		_, _ = h.Notif.Create(c.Request.Context(), notifications.CreateInput{
+			UserID:      targetID,
+			ActorUserID: auth.UserID(c),
+			Category:    notifications.CategorySystem,
+			EventType:   "role_updated",
+			Title:       "你的账号角色权限已更新",
+			Body:        "当前角色：" + strings.Join(snap.Roles, "、"),
+			Link:        "/account",
+			TargetType:  "user",
+			TargetID:    targetID,
+			AllowSelf:   true,
+		})
 	}
 
 	httpx.NoStore(c)
@@ -958,4 +1122,3 @@ func (h *Handler) UpdateCoinTask(c *gin.Context) {
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{"updated": true})
 }
-

@@ -30,7 +30,6 @@ import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import WaterOutlinedIcon from "@mui/icons-material/WaterOutlined";
 import ChatBubbleOutlineRoundedIcon from "@mui/icons-material/ChatBubbleOutlineRounded";
 import QuizOutlinedIcon from "@mui/icons-material/QuizOutlined";
-import MonetizationOnOutlinedIcon from "@mui/icons-material/MonetizationOnOutlined";
 import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
 import LocalFloristOutlinedIcon from "@mui/icons-material/LocalFloristOutlined";
 import ManageAccountsOutlinedIcon from "@mui/icons-material/ManageAccountsOutlined";
@@ -41,8 +40,9 @@ import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import type { AppSession } from "~/lib/server/auth.server";
 import { hasPermission, needsGate, RBAC_PERMS } from "~/lib/contracts/rbac";
 import { useWorkspaceTheme } from "~/lib/theme/theme-context";
-import { clearClientAccessToken } from "~/lib/client/api";
+import { signOut } from "~/lib/client/api";
 import { ThemePickerButton } from "./ThemePickerPopover";
+import { NotificationBellButton } from "./NotificationCenterDialog";
 import {
   getProductSkeletonVariant,
   ProductPageSkeleton,
@@ -108,7 +108,12 @@ const NAV_GROUPS: NavGroup[] = [
     label: "我的",
     items: [
       { to: "/account", label: "我的资料与会话", icon: <ManageAccountsOutlinedIcon fontSize="small" />, authOnly: true },
-      { to: "/coins", label: "鱼板币", icon: <MonetizationOnOutlinedIcon fontSize="small" />, authOnly: true },
+      {
+        to: "/coins",
+        label: "鱼板币",
+        icon: <Box component="span" aria-hidden="true" sx={{ fontSize: "1.25rem", lineHeight: 1 }}>🍥</Box>,
+        authOnly: true,
+      },
       { to: "/tickets", label: "工单支持", icon: <ConfirmationNumberOutlinedIcon fontSize="small" />, authOnly: true },
     ],
   },
@@ -136,6 +141,7 @@ export function WorkspaceShell({
   children: ReactNode;
 }) {
   const { themeMode, toggleLightDark } = useWorkspaceTheme();
+  const [desktopOpen, setDesktopOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
   const [showPendingSkeleton, setShowPendingSkeleton] = useState(false);
@@ -146,10 +152,20 @@ export function WorkspaceShell({
   const navigation = useNavigation();
   const muiTheme = useTheme();
   const isMobile = useMediaQuery(muiTheme.breakpoints.down("md"));
+  const sidebarWidth = desktopOpen ? DRAWER_WIDTH : 0;
+  const { transitions } = muiTheme;
+  const widthTransition = transitions.create("width", {
+    duration: desktopOpen ? transitions.duration.enteringScreen : transitions.duration.leavingScreen,
+    easing: desktopOpen ? transitions.easing.easeOut : transitions.easing.sharp,
+  });
   const inChat = location.pathname.startsWith("/chat");
   const showBottomNav = isMobile && !inChat;
 
   const accountMenuOpen = Boolean(accountAnchor);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [isMobile, location.key]);
 
   const pendingPath = navigation.location?.pathname ?? "";
   // 仅在跨路由导航（pathname 真正变化）且等待超过 200ms 时展示目标页 Skeleton；
@@ -183,26 +199,11 @@ export function WorkspaceShell({
 
   const handleSignOut = async () => {
     handleCloseAccountMenu();
-    clearClientAccessToken();
-    try {
-      const csrfRes = await fetch("/api/auth/csrf", { credentials: "same-origin" });
-      const csrfData = (await csrfRes.json().catch(() => ({}))) as { csrfToken?: string };
-      const form = new URLSearchParams();
-      if (csrfData.csrfToken) form.set("csrfToken", csrfData.csrfToken);
-      form.set("callbackUrl", "/");
-      await fetch("/api/auth/signout", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: form.toString(),
-        credentials: "same-origin",
-      });
-    } finally {
-      window.location.href = "/";
-    }
+    await signOut();
   };
 
   const drawerContent = (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", p: 1.5 }}>
+    <Box component="nav" aria-label="主导航" sx={{ display: "flex", flexDirection: "column", height: "100%", p: 1.5 }}>
       <Stack direction="row" spacing={1.25} sx={{ px: 1.25, py: 1.5, alignItems: "center" }}>
         <Box
           component="img"
@@ -246,6 +247,7 @@ export function WorkspaceShell({
                       component={Link}
                       to={item.to}
                       selected={selected}
+                      aria-current={location.pathname === item.to ? "page" : undefined}
                       onClick={() => setMobileOpen(false)}
                       sx={{
                         minHeight: 40,
@@ -304,16 +306,17 @@ export function WorkspaceShell({
         color="default"
         elevation={0}
         sx={{
-          width: { md: `calc(100% - ${DRAWER_WIDTH}px)` },
-          ml: { md: `${DRAWER_WIDTH}px` },
+          width: { md: `calc(100% - ${sidebarWidth}px)` },
+          transition: { md: widthTransition },
         }}
       >
         <Toolbar sx={{ gap: 1 }}>
           <IconButton
             edge="start"
-            aria-label="打开导航菜单"
-            onClick={() => setMobileOpen((v) => !v)}
-            sx={{ display: { md: "none" } }}
+            aria-label={isMobile ? "打开导航菜单" : desktopOpen ? "收起侧边栏" : "展开侧边栏"}
+            aria-expanded={isMobile ? mobileOpen : desktopOpen}
+            aria-controls={isMobile ? "mobile-sidebar" : "desktop-sidebar"}
+            onClick={() => isMobile ? setMobileOpen(true) : setDesktopOpen((open) => !open)}
           >
             <MenuRoundedIcon />
           </IconButton>
@@ -330,6 +333,7 @@ export function WorkspaceShell({
           </Tooltip>
           {session ? (
             <>
+              <NotificationBellButton userId={session.user.user_id} />
               <Tooltip title="账户与资料">
                 <IconButton
                   size="small"
@@ -468,10 +472,11 @@ export function WorkspaceShell({
         </Toolbar>
       </AppBar>
 
-      <Box component="nav" sx={{ width: { md: DRAWER_WIDTH }, flexShrink: { md: 0 } }}>
+      <Box sx={{ width: { xs: 0, md: sidebarWidth }, flexShrink: 0, transition: { md: widthTransition } }}>
         <Drawer
           variant="temporary"
-          open={mobileOpen}
+          open={isMobile && mobileOpen}
+          slotProps={{ paper: { id: "mobile-sidebar" } }}
           onClose={() => setMobileOpen(false)}
           ModalProps={{ keepMounted: true }}
           sx={{
@@ -485,8 +490,9 @@ export function WorkspaceShell({
           {drawerContent}
         </Drawer>
         <Drawer
-          variant="permanent"
-          open
+          variant="persistent"
+          open={desktopOpen}
+          slotProps={{ paper: { id: "desktop-sidebar", inert: !desktopOpen } }}
           sx={{
             display: { xs: "none", md: "block" },
             "& .MuiDrawer-paper": {
@@ -502,8 +508,8 @@ export function WorkspaceShell({
       <Box
         component="main"
         sx={{
-          flexGrow: 1,
-          width: { xs: "100%", md: `calc(100% - ${DRAWER_WIDTH}px)` },
+          flex: 1,
+          minWidth: 0,
           ...(isFullViewportPage
             ? {
                 height: "100dvh",

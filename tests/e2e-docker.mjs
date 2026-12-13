@@ -19,13 +19,16 @@ await test("GET / 返回真实 SSR HTML（未执行 JS 前包含服务端渲染�
   assert.ok(html.includes("群岛名录"), "missing SSR heading");
 });
 
-await test("GET /login 返回真实 SSR 登录页（含 GitHub / Google 选项且无邀请码）", async () => {
+await test("GET /login 只展示 MTF Auth 登录入口", async () => {
   const res = await fetch(`${BASE}/login`);
   assert.equal(res.status, 200);
   const html = await res.text();
   assert.ok(html.includes("登录 MTF群岛"));
-  assert.ok(html.includes("GitHub 登录"));
-  assert.ok(html.includes("Google 登录"));
+  assert.ok(html.includes("前往 MTF Auth 登录"));
+  assert.ok(!/登录验证码|邮箱验证码|GitHub 登录|Google 登录/.test(html));
+  const providers = await (await fetch(`${BASE}/api/auth/providers`)).json();
+  assert.deepEqual(Object.keys(providers), ["mtf"]);
+  assert.equal(providers.mtf.type, "oidc");
 });
 
 await test("GET /backend-api/healthz 与 /readyz 透传 Go 后端健康状态", async () => {
@@ -82,46 +85,34 @@ await test("GET /backend-api/profiles/12345 拒绝纯数字 ID 并返回 404 结
   assert.equal(typeof j.error?.message, "string");
 });
 
-await test("GET /api/auth/session 与 POST /api/auth/signin/mtf 透传 login_hint 和 kc_idp_hint", async () => {
-  const s = await fetch(`${BASE}/api/auth/session`);
-  assert.equal(s.status, 200);
-
-  for (const idp of ["github", "google"]) {
-    const csrfRes = await fetch(`${BASE}/api/auth/csrf`);
-    assert.equal(csrfRes.status, 200);
-    const setCookies = csrfRes.headers.getSetCookie?.() ?? [];
-    const cookieHeader = setCookies.map((c) => c.split(";")[0]).join("; ");
-    const { csrfToken } = await csrfRes.json();
-    assert.ok(csrfToken);
-
-    const form = new URLSearchParams({
-      csrfToken,
-      callbackUrl: `${BASE}/account`,
-    });
-    const signInRes = await fetch(
-      `${BASE}/api/auth/signin/mtf?login_hint=alice%40example.com&kc_idp_hint=${idp}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          Cookie: cookieHeader,
-        },
-        body: form.toString(),
-        redirect: "manual",
-      },
-    );
-    assert.equal(signInRes.status, 302);
-    const loc = new URL(signInRes.headers.get("location"));
-    assert.equal(
-      loc.origin + loc.pathname,
-      "https://auth.mtf.mom/realms/prod/api/accounts/authorize",
-    );
-    assert.equal(loc.searchParams.get("client_id"), "app_JHQwKlsILxN1Y9hnZ6Rf");
-    assert.equal(loc.searchParams.get("login_hint"), "alice@example.com");
-    assert.equal(loc.searchParams.get("kc_idp_hint"), idp);
-    assert.equal(loc.searchParams.get("code_challenge_method"), "S256");
-    assert.ok(loc.searchParams.get("nonce"));
+await test("邮箱验证码与原生邮箱接口已移除", async () => {
+  for (const path of ["auth/email/send-code", "auth/email/consume", "native/email/login"]) {
+    const r = await fetch(`${BASE}/backend-api/${path}`, { method: "POST" });
+    assert.equal(r.status, 404, path);
   }
 });
 
-console.log(`\n全栈 Docker 端到端验证通过：${passed} 项`);
+await test("MTF Auth 授权请求使用指定客户端、同源回调与 PKCE", async () => {
+  const csrf = await fetch(`${BASE}/api/auth/csrf`);
+  assert.equal(csrf.status, 200);
+  const cookie = csrf.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const { csrfToken } = await csrf.json();
+  const signIn = await fetch(`${BASE}/api/auth/signin/mtf?client_id=other&kc_idp_hint=other`, {
+    method: "POST",
+    headers: { Cookie: cookie },
+    body: new URLSearchParams({ csrfToken, callbackUrl: "/account" }),
+    redirect: "manual",
+  });
+  assert.equal(signIn.status, 302);
+  const loc = new URL(signIn.headers.get("location"));
+  assert.equal(loc.origin, "https://auth.mtf.mom");
+  const params = loc.searchParams;
+  const dev = process.env.DEV_MODE === "1" || process.env.NODE_ENV === "development";
+  assert.equal(params.get("client_id"), dev ? "app_T9DdP4daOW0VbgzDfnQ2" : process.env.MTF_AUTH_CLIENT_ID || "app_JHQwKlsILxN1Y9hnZ6Rf");
+  assert.equal(params.get("redirect_uri"), `${BASE}/api/auth/callback/mtf`);
+  assert.ok(!params.has("kc_idp_hint") && !params.has("client_secret"));
+  assert.equal(params.get("code_challenge_method"), "S256");
+  assert.ok(params.has("code_challenge") && params.has("state") && params.has("nonce"));
+});
+
+console.log(`全栈端到端验证通过，共 ${passed} 项`);

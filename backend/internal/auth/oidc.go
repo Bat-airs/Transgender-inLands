@@ -21,11 +21,11 @@ import (
 )
 
 type OIDCDiscovery struct {
-	Issuer               string `json:"issuer"`
-	TokenEndpoint        string `json:"token_endpoint"`
-	UserinfoEndpoint     string `json:"userinfo_endpoint"`
-	JwksURI              string `json:"jwks_uri"`
-	EndSessionEndpoint   string `json:"end_session_endpoint"`
+	Issuer             string `json:"issuer"`
+	TokenEndpoint      string `json:"token_endpoint"`
+	UserinfoEndpoint   string `json:"userinfo_endpoint"`
+	JwksURI            string `json:"jwks_uri"`
+	EndSessionEndpoint string `json:"end_session_endpoint"`
 }
 
 type OIDCCredentials struct {
@@ -50,13 +50,13 @@ type OIDCClient struct {
 	encKey       []byte
 	httpClient   *http.Client
 
-	mu        sync.Mutex
-	cached    *OIDCDiscovery
-	cachedAt  time.Time
+	mu       sync.Mutex
+	cached   *OIDCDiscovery
+	cachedAt time.Time
 }
 
 func NewOIDCClient(authSecret, issuer, clientID, clientSecret, adminRole string) (*OIDCClient, error) {
-	r := hkdf.New(sha256.New, []byte(authSecret), []byte("transgender-inlands:oidc-cred-enc:v1"), []byte("AES-256-GCM OIDC credentials"),)
+	r := hkdf.New(sha256.New, []byte(authSecret), []byte("transgender-inlands:oidc-cred-enc:v1"), []byte("AES-256-GCM OIDC credentials"))
 	key := make([]byte, 32)
 	if _, err := io.ReadFull(r, key); err != nil {
 		return nil, err
@@ -195,6 +195,9 @@ func (c *OIDCClient) Discovery(ctx context.Context) (*OIDCDiscovery, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&d); err != nil {
 		return nil, err
 	}
+	if d.Issuer != c.issuer {
+		return nil, errors.New("MTF Auth discovery issuer mismatch")
+	}
 	c.mu.Lock()
 	c.cached = &d
 	c.cachedAt = time.Now()
@@ -236,6 +239,9 @@ func (c *OIDCClient) refreshToken(ctx context.Context, tokenEndpoint, refreshTok
 	form := url.Values{}
 	form.Set("grant_type", "refresh_token")
 	form.Set("refresh_token", refreshToken)
+	if c.clientSecret == "" {
+		form.Set("client_id", c.clientID)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenEndpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, err
@@ -243,8 +249,6 @@ func (c *OIDCClient) refreshToken(ctx context.Context, tokenEndpoint, refreshTok
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if c.clientSecret != "" {
 		req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(url.QueryEscape(c.clientID)+":"+url.QueryEscape(c.clientSecret))))
-	} else {
-		form.Set("client_id", c.clientID)
 	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

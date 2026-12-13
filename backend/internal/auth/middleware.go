@@ -54,52 +54,68 @@ func (m *Middleware) RequireServiceScope(scope string) gin.HandlerFunc {
 
 // totpPendingAllowed 是「两步验证未完成」时仍可访问的接口白名单。
 var totpPendingAllowed = map[string]struct{}{
-	"/backend-api/auth/totp/status":     {},
-	"/backend-api/auth/totp/verify":     {},
-	"/backend-api/auth/permissions":     {},
-	"/backend-api/auth/sessions":        {},
+	"/backend-api/auth/totp/status": {},
+	"/backend-api/auth/totp/verify": {},
+	"/backend-api/auth/permissions": {},
+	"/backend-api/auth/sessions":    {},
 }
 
-func (m *Middleware) verifyActiveUserSession(c *gin.Context, scope string) (userID, sessionID string, ok bool) {
+// userSession 校验 JWT + 会话状态（吊销/过期/封禁/申诉）与两步验证闸门。
+func (m *Middleware) userSession(c *gin.Context, scope string) (*VerifiedToken, string) {
 	vt, reason := m.Verifier.Verify(c.GetHeader("Authorization"), scope, id.User)
 	if reason != "" {
-		httpx.SendAuthorizationFailure(c, reason)
-		return "", "", false
+		return nil, reason
 	}
 	if m.Store.IsSessionRevokedCached(c.Request.Context(), vt.SessionID) {
-		httpx.SendAuthorizationFailure(c, "token_revoked")
-		return "", "", false
+		return nil, "token_revoked"
 	}
 	var revokedAt sql.NullInt64
 	var expiresAt int64
 	var totpVerifiedAt sql.NullInt64
-	var status string
 	var totpEnabled bool
+	var status string
+	var suspended bool
 	err := m.Store.DB.QueryRowContext(c.Request.Context(),
-		`SELECT s.revoked_at, s.expires_at, s.totp_verified_at, u.status, u.totp_enabled
+		`SELECT s.revoked_at, s.expires_at, s.totp_verified_at, u.totp_enabled, u.status,
+		        s.suspension_id IS NOT NULL
 		 FROM auth_sessions s
 		 JOIN users u ON u.user_id = s.user_id
 		 WHERE s.session_id = ? AND s.user_id = ?`,
 		vt.SessionID, vt.Subject,
-	).Scan(&revokedAt, &expiresAt, &totpVerifiedAt, &status, &totpEnabled)
+	).Scan(&revokedAt, &expiresAt, &totpVerifiedAt, &totpEnabled, &status, &suspended)
 	if err != nil || revokedAt.Valid || expiresAt <= time.Now().Unix() {
-		httpx.SendAuthorizationFailure(c, "token_revoked")
-		return "", "", false
+		return nil, "token_revoked"
 	}
-	if status == "banned" {
-		httpx.SendDetailError(c, http.StatusForbidden, "account_banned")
-		return "", "", false
+	if suspended && status == "banned" && scope == "appeals:write" {
+		return vt, ""
 	}
-	if status == "deleted" {
-		httpx.SendDetailError(c, http.StatusForbidden, "account_deleted")
-		return "", "", false
+	if status == "banned" || status == "deleted" {
+		return nil, "account_" + status
+	}
+	if suspended || scope == "appeals:write" {
+		return nil, "token_revoked"
 	}
 	if totpEnabled && !totpVerifiedAt.Valid {
 		if _, allowed := totpPendingAllowed[c.FullPath()]; !allowed {
 			c.Header("X-Required-Action", "totp")
-			httpx.SendDetailError(c, http.StatusForbidden, "totp_required")
-			return "", "", false
+			return nil, "totp_required"
 		}
+	}
+	return vt, ""
+}
+
+func (m *Middleware) verifyActiveUserSession(c *gin.Context, scope string) (userID, sessionID string, ok bool) {
+	vt, reason := m.userSession(c, scope)
+	if reason != "" {
+		switch reason {
+		case "account_banned", "account_deleted":
+			httpx.SendDetailError(c, http.StatusForbidden, reason)
+		case "totp_required":
+			httpx.SendDetailError(c, http.StatusForbidden, "totp_required")
+		default:
+			httpx.SendAuthorizationFailure(c, reason)
+		}
+		return "", "", false
 	}
 	return vt.Subject, vt.SessionID, true
 }
@@ -110,7 +126,7 @@ func (m *Middleware) RequireUserScope(scope string) gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		if m.RBAC != nil {
+		if scope != "appeals:write" && m.RBAC != nil {
 			if snap, err := m.RBAC.ResolveUser(c.Request.Context(), uid); err == nil {
 				c.Set(CtxAuthz, snap)
 			}
@@ -165,8 +181,7 @@ func (m *Middleware) OptionalUser(scope string) gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		vt, reason := m.Verifier.Verify(authHeader, scope, id.User)
-		if reason == "" && !m.Store.IsSessionRevokedCached(c.Request.Context(), vt.SessionID) {
+		if vt, reason := m.userSession(c, scope); reason == "" {
 			c.Set(CtxUserID, vt.Subject)
 			c.Set(CtxSessionID, vt.SessionID)
 			if m.RBAC != nil {

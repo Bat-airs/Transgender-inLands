@@ -1,25 +1,6 @@
-import { businessErrorCodeFromDetail } from "~/lib/contracts/api-errors";
+import { ApiClientError, parseApiError } from "~/lib/api-error";
 
-export interface FieldValidationError {
-  field: string;
-  location: string;
-  code: string;
-  message: string;
-}
-
-export class ApiClientError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly code: string,
-    public readonly detail: string,
-    public readonly retryAfterMs: number | null = null,
-    public readonly fieldErrors: FieldValidationError[] = [],
-    public readonly type: string | null = null,
-    public readonly param: string | null = null,
-  ) {
-    super(detail || code);
-  }
-}
+export { ApiClientError, type FieldValidationError } from "~/lib/api-error";
 
 export interface TokenIdentity {
   userId: string;
@@ -30,6 +11,35 @@ let cachedToken: string | null = null;
 let cachedIdentity: TokenIdentity | null = null;
 let tokenGeneration = 0;
 let inflightRefresh: Promise<string> | null = null;
+const sessionExpiredListeners = new Set<() => void>();
+
+async function fetchApi(url: string, options: RequestInit) {
+  try {
+    return await fetch(url, options);
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new ApiClientError(0, "network_error", error.message);
+    }
+    throw error;
+  }
+}
+
+export function onClientSessionExpired(listener: () => void): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
+function notifyClientSessionExpired() {
+  for (const listener of sessionExpiredListeners) {
+    try {
+      listener();
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
 
 export function setClientAccessToken(
   token: string | null,
@@ -69,7 +79,7 @@ async function refreshSessionToken(force = false): Promise<string> {
 
   const gen = tokenGeneration;
   inflightRefresh = (async () => {
-    const res = await fetch("/api/auth/session", {
+    const res = await fetchApi("/api/auth/session", {
       method: "GET",
       headers: { Accept: "application/json" },
       credentials: "same-origin",
@@ -93,6 +103,7 @@ async function refreshSessionToken(force = false): Promise<string> {
       typeof nextSessionId !== "string"
     ) {
       clearClientAccessToken();
+      notifyClientSessionExpired();
       throw new ApiClientError(401, "sign_in_required", "登录状态已过期，请重新登录");
     }
     if (
@@ -115,45 +126,6 @@ async function refreshSessionToken(force = false): Promise<string> {
   return inflightRefresh;
 }
 
-function parseError(
-  status: number,
-  parsed: unknown,
-  retryAfterHeader: string | null,
-): ApiClientError {
-  const retrySec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
-  const retryAfterMs =
-    Number.isFinite(retrySec) && retrySec >= 0 ? retrySec * 1000 : null;
-
-  if (parsed && typeof parsed === "object") {
-    const obj = parsed as Record<string, unknown>;
-    const rawErrors = Array.isArray(obj.errors)
-      ? obj.errors.filter(
-          (e): e is FieldValidationError =>
-            Boolean(e) &&
-            typeof e === "object" &&
-            typeof (e as Record<string, unknown>).field === "string" &&
-            typeof (e as Record<string, unknown>).message === "string",
-        )
-      : [];
-    if (obj.error && typeof obj.error === "object") {
-      const e = obj.error as Record<string, unknown>;
-      const code = typeof e.code === "string" ? e.code : "request_failed";
-      const message = typeof e.message === "string" ? e.message : code;
-      const errType = typeof e.type === "string" ? e.type : null;
-      const errParam = typeof e.param === "string" ? e.param : null;
-      return new ApiClientError(status, code, message, retryAfterMs, rawErrors, errType, errParam);
-    }
-    if (typeof obj.detail === "string") {
-      const code =
-        rawErrors.length > 0
-          ? "validation_error"
-          : (businessErrorCodeFromDetail(obj.detail) ?? "request_failed");
-      return new ApiClientError(status, code, obj.detail, retryAfterMs, rawErrors);
-    }
-  }
-  return new ApiClientError(status, "request_failed", "请求失败", retryAfterMs);
-}
-
 export async function backendRequest<T>(
   path: string,
   options: {
@@ -169,7 +141,7 @@ export async function backendRequest<T>(
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const bearer = authenticated ? await refreshSessionToken(attempt === 1) : null;
-    const res = await fetch(`/backend-api/${cleanPath}`, {
+    const res = await fetchApi(`/backend-api/${cleanPath}`, {
       method,
       headers: {
         Accept: "application/json",
@@ -187,11 +159,8 @@ export async function backendRequest<T>(
       continue;
     }
 
-    const parsed: unknown = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw parseError(res.status, parsed, res.headers.get("Retry-After"));
-    }
-    return parsed as T;
+    if (!res.ok) throw await parseApiError(res);
+    return res.json();
   }
 
   throw new ApiClientError(401, "unauthorized", "请重新登录");
@@ -205,7 +174,7 @@ export async function backendUploadFile<T>(
     const bearer = await refreshSessionToken(attempt === 1);
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch("/backend-api/files", {
+    const res = await fetchApi("/backend-api/files", {
       method: "POST",
       headers: {
         Accept: "application/json",
@@ -220,11 +189,27 @@ export async function backendUploadFile<T>(
       if (cachedToken === bearer) cachedToken = null;
       continue;
     }
-    const parsed: unknown = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw parseError(res.status, parsed, res.headers.get("Retry-After"));
-    }
-    return parsed as T;
+    if (!res.ok) throw await parseApiError(res);
+    return res.json();
   }
   throw new ApiClientError(401, "unauthorized", "请重新登录");
+}
+
+export async function signOut() {
+  clearClientAccessToken();
+  try {
+    const csrfRes = await fetch("/api/auth/csrf", { credentials: "same-origin" });
+    const csrfData = (await csrfRes.json().catch(() => ({}))) as { csrfToken?: string };
+    const form = new URLSearchParams();
+    if (csrfData.csrfToken) form.set("csrfToken", csrfData.csrfToken);
+    form.set("callbackUrl", "/");
+    await fetch("/api/auth/signout", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+      credentials: "same-origin",
+    });
+  } finally {
+    window.location.href = "/";
+  }
 }

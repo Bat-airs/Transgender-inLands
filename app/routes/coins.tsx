@@ -157,16 +157,17 @@ export default function CoinsPage() {
 
       <Card variant="outlined">
         <CardContent>
-          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", gap: 2 }}>
+          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
             <Box>
               <Typography variant="body2" color="text.secondary">
                 当前余额
               </Typography>
-              <Typography variant="h3" sx={{ fontWeight: 700 }}>
+              <Typography variant="h3" sx={{ display: "flex", alignItems: "center", gap: 1, fontWeight: 700 }}>
+                <Box component="span" aria-hidden="true" sx={{ fontSize: "0.8em", lineHeight: 1 }}>🍥</Box>
                 {data.balance}
               </Typography>
             </Box>
-            <Box sx={{ textAlign: "right" }}>
+            <Box sx={{ order: { xs: 1, sm: 0 }, width: { xs: "100%", sm: "auto" }, textAlign: { sm: "right" } }}>
               <Typography variant="caption" color="text.secondary">
                 已连续签到 {data.streak} 天 / 每 {data.streak_target} 天奖励 +{data.streak_bonus}
               </Typography>
@@ -174,7 +175,7 @@ export default function CoinsPage() {
                 sx={{
                   mt: 0.75,
                   height: 6,
-                  width: 160,
+                  width: { xs: "100%", sm: 160 },
                   borderRadius: 3,
                   bgcolor: "action.hover",
                   overflow: "hidden",

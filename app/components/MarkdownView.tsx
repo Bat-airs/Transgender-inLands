@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
+import { Link as RouterLink } from "react-router";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
+import { linkifyMarkdownMentions } from "~/components/MentionAutocomplete";
+import type { MentionTarget } from "~/lib/posts-shared";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { SandboxHtmlFrame } from "~/components/SandboxHtmlFrame";
 import { classifyFence } from "~/lib/markdown-fence";
@@ -107,27 +110,42 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       } else {
         out.push(match[0]);
       }
-    } else if (match[3] !== undefined && match[4] !== undefined) {
-      const label = match[3];
-      const href = match[4];
+    } else if (match[4] !== undefined && match[5] !== undefined) {
+      const label = match[4];
+      const href = match[5];
       if (isSafeUrl(href)) {
         const external = href.startsWith("http://") || href.startsWith("https://");
-        out.push(
-          <Link
-            key={key}
-            href={href}
-            target={external ? "_blank" : undefined}
-            rel={external ? "noopener noreferrer nofollow" : undefined}
-            underline="hover"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {label}
-          </Link>,
-        );
+        if (!external && href.startsWith("/")) {
+          out.push(
+            <Link
+              key={key}
+              component={RouterLink}
+              to={href}
+              underline="hover"
+              onClick={(e) => e.stopPropagation()}
+              sx={{ fontWeight: label.startsWith("@") ? 600 : undefined }}
+            >
+              {label}
+            </Link>,
+          );
+        } else {
+          out.push(
+            <Link
+              key={key}
+              href={href}
+              target={external ? "_blank" : undefined}
+              rel={external ? "noopener noreferrer nofollow" : undefined}
+              underline="hover"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {label}
+            </Link>,
+          );
+        }
       } else {
         out.push(label);
       }
-    } else if (match[5] !== undefined) {
+    } else if (match[6] !== undefined) {
       out.push(
         <Box
           key={key}
@@ -141,25 +159,25 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
             fontSize: "0.86em",
           }}
         >
-          {match[5]}
-        </Box>,
-      );
-    } else if (match[6] !== undefined) {
-      out.push(
-        <Box key={key} component="strong" sx={{ fontWeight: 700 }}>
           {match[6]}
         </Box>,
       );
     } else if (match[7] !== undefined) {
       out.push(
-        <Box key={key} component="del" sx={{ opacity: 0.75 }}>
+        <Box key={key} component="strong" sx={{ fontWeight: 700 }}>
           {match[7]}
         </Box>,
       );
     } else if (match[8] !== undefined) {
       out.push(
-        <Box key={key} component="em">
+        <Box key={key} component="del" sx={{ opacity: 0.75 }}>
           {match[8]}
+        </Box>,
+      );
+    } else if (match[9] !== undefined) {
+      out.push(
+        <Box key={key} component="em">
+          {match[9]}
         </Box>,
       );
     }
@@ -175,10 +193,12 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 export interface MarkdownViewProps {
   content: string;
   compact?: boolean;
+  mentions?: MentionTarget[];
 }
 
-export function MarkdownView({ content, compact = false }: MarkdownViewProps) {
-  const normalized = content.replace(/\r\n/g, "\n");
+export function MarkdownView({ content, compact = false, mentions }: MarkdownViewProps) {
+  const prepared = mentions && mentions.length > 0 ? linkifyMarkdownMentions(content, mentions) : content;
+  const normalized = prepared.replace(/\r\n/g, "\n");
   const lines = normalized.split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;

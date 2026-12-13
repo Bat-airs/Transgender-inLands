@@ -1,5 +1,12 @@
 # 项目协作规则
 
+## 认证系统
+
+- Web、移动端、管理后台和测试环境只能通过 MTF Auth 登录。唯一的 OIDC 发行方是 `https://auth.mtf.mom/realms/prod`。Auth.js 只注册 `mtf`，应用账号按发行方和 `sub` 关联。禁止接入其他认证系统、站内密码、邮箱验证码、Credentials Provider 或绕过 MTF Auth 的登录接口。
+- DEV 环境（`DEV_MODE=1` 或 `NODE_ENV=development`）固定使用公开客户端 `app_T9DdP4daOW0VbgzDfnQ2`。授权码交换和刷新使用 `client_id`，客户端认证方式为 `none`，不使用或发送 client secret。保留 PKCE S256、state 和 nonce 校验。项目自身的 `AUTH_SECRET` 仍用于会话和内部签名。
+- DEV 支持 `http://localhost:<任意端口>/api/auth/callback/mtf` 和 `http://127.0.0.1:<任意端口>/api/auth/callback/mtf`，回调地址使用实际访问的主机和端口。客户端选择由服务端环境决定。
+- 生产使用 MTF Auth 生产客户端配置。Web 与 Go 后端使用一致的客户端身份，角色校验、资料刷新和反向通道注销均遵循该约定。
+
 ## 后端 URL
 
 - 所有后端 API 路径必须使用 `/backend-api/*` 命名空间，即路径以 `/backend-api/` 开头；不得在该前缀之外新增后端 API 路由。
@@ -77,6 +84,7 @@ Token 无效或过期、scope 不足、会话撤销等错误使用结构化 `err
 | 前缀 | 资源类型 | 用途 |
 | --- | --- | --- |
 | `user` | 用户 | 用户公开标识符（`user_id`），映射 MTF Auth `sub` |
+| `susp` | 账号暂停 | 一次封禁及其唯一申诉与处理决定 |
 | `sess` | 会话 | 登录会话标识符（`session_id`） |
 | `svc` | 服务主体 | 服务间授权 JWT 的调用方标识 |
 | `jti` | JWT 标识符 | JWT 的唯一 ID；不得作为业务资源 ID 使用 |
@@ -101,6 +109,8 @@ Token 无效或过期、scope 不足、会话撤销等错误使用结构化 `err
 | `crss` | 紧急求助告警 | 危机关键词或 SOS 板块触发告警 |
 | `mem` | 纪念墙条目 | 纪念墙公开记录 |
 | `txn` | 鱼板币流水 | 鱼板币变动台账 |
+| `task` | 鱼板币任务 | 运营任务与奖励领取 |
+| `noti` | 通知 | 用户站内互动、社交与系统通知 |
 | `aud` | 审计日志 | 前后台关键操作审计事件 |
 | `err` | 错误日志 | 服务端异常运维追踪记录 |
 | `rcv` | 两步验证恢复码 | App 两步验证（TOTP）的一次性恢复码记录 |
@@ -114,13 +124,3 @@ Token 无效或过期、scope 不足、会话撤销等错误使用结构化 `err
   "post_id": "post_908a8e13f2c5d6e71234567890abcdef"
 }
 ```
-
-## 本地邮箱身份约定（local issuer）
-
-- 邮箱验证码登录不依赖外部 OIDC，用户以「合成身份」写入 `users`：
-  - `oidc_issuer = 'local'`
-  - `oidc_subject = 'email:' + lower(trim(email))`
-- 唯一键 `uq_users_oidc` 保证一个邮箱只有一个 local 账号；`auth_sessions` 的 `oidc_issuer/oidc_subject` 同样写这两个值，`oidc_sid` 与 `oidc_credentials_enc` 为 `NULL`（没有可刷新的 IDP 凭据，`auth/userinfo/refresh` 对 local 会话退化为只读查询）。
-- 同一邮箱的 OIDC 账号与 local 账号视为两个账号，不做跨身份合并（设计取舍，见 `docs/design/2026-12-11-email-auth.md`）。
-- 验证码存 Redis：`{REDIS_KEY_PREFIX}email:code:{sha256(lower(email))[:32]}`，值为 `sha256(code + ":" + AUTH_SECRET)|尝试次数`，TTL 10 分钟，校验成功即 `DEL`；错 5 次作废。
-- `BOOTSTRAP_ADMIN_EMAIL` 只在库内尚无任何 rootadmin 时授予 `rootadmin` + `member` 并跳过准入答题；一旦存在 rootadmin 该变量即失效（审计日志记录 `bootstrap_admin`）。

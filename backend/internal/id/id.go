@@ -20,6 +20,7 @@ type Prefix string
 const (
 	User Prefix = "user"
 	Sess Prefix = "sess"
+	Susp Prefix = "susp"
 	Svc  Prefix = "svc"
 	Jti  Prefix = "jti"
 	Rt   Prefix = "rt"
@@ -44,17 +45,18 @@ const (
 	Mem  Prefix = "mem"
 	Txn  Prefix = "txn"
 	Task Prefix = "task"
+	Noti Prefix = "noti"
 	Aud  Prefix = "aud"
 	Err  Prefix = "err"
 	Rcv  Prefix = "rcv"
 )
 
 var registeredPrefixes = map[Prefix]struct{}{
-	User: {}, Sess: {}, Svc: {}, Jti: {}, Rt: {},
+	User: {}, Sess: {}, Susp: {}, Svc: {}, Jti: {}, Rt: {},
 	Prof: {}, File: {}, Post: {}, Cmt: {}, Tag: {}, Conv: {}, Msg: {},
 	Stkr: {}, Freq: {}, Creq: {}, Btl: {}, Intn: {},
 	Tkt: {}, Tmsg: {}, Qst: {}, Qatt: {}, Rpt: {},
-	Crss: {}, Mem: {}, Txn: {}, Task: {}, Aud: {}, Err: {}, Rcv: {},
+	Crss: {}, Mem: {}, Txn: {}, Task: {}, Noti: {}, Aud: {}, Err: {}, Rcv: {},
 }
 
 // \z 精确匹配字符串末尾，不会放过尾部换行符。

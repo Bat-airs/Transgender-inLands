@@ -41,9 +41,7 @@ function getApiSigningKey() {
 async function mintShortAdminToken(userId, sessionId) {
   const key = getApiSigningKey();
   if (!key) return null;
-  const issuer = (
-    process.env.MTF_AUTH_ISSUER?.trim() || "https://auth.mtf.mom/realms/prod"
-  ).replace(/\/+$/, "");
+  const issuer = "https://auth.mtf.mom/realms/prod";
   const audience = (
     process.env.APP_URL?.trim() || "http://127.0.0.1:8787"
   ).replace(/\/+$/, "");

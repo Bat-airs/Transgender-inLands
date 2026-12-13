@@ -1,13 +1,12 @@
 // 图片板端到端验证：上传图片 → 保存带 {w,align} 的指令 → 公开页真实渲染宽度 / 位置
 // 用法：node tests/home-imgboard.mjs
+import { mtfSession } from "./mtf-session.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 const BASE = process.env.BASE || "http://127.0.0.1:8787";
-const MAILPIT = process.env.MAILPIT || "http://127.0.0.1:8025";
-const EMAIL = process.env.IMG_TEST_EMAIL || "admin@inlands.local";
 const CHROME =
   process.env.CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const PORT = Number(process.env.IMG_CDP_PORT || 9334);
@@ -16,80 +15,12 @@ const OUT = path.resolve("tests/.shots");
 fs.mkdirSync(OUT, { recursive: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const cookieHeader = (setCookies) => (setCookies ?? []).map((c) => c.split(";")[0]).join("; ");
 
 let passed = 0;
 async function test(name, fn) {
   await fn();
   passed++;
   console.log("✓", name);
-}
-
-async function getCsrf() {
-  const res = await fetch(`${BASE}/api/auth/csrf`);
-  const cookies = res.headers.getSetCookie?.() ?? [];
-  const body = await res.json();
-  return { token: body.csrfToken, cookie: cookieHeader(cookies) };
-}
-
-async function sendCode() {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch(`${BASE}/backend-api/auth/email/send-code`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: EMAIL }),
-    });
-    const body = await res.json();
-    if (res.status === 200) return Date.now();
-    if (res.status === 429) {
-      const waitMs = Math.min(70_000, Math.max(3_000, Number(body.retry_after_ms) || 20_000));
-      console.log(`send-code 限流，${Math.ceil(waitMs / 1000)}s 后重试…`);
-      await sleep(waitMs);
-      continue;
-    }
-    throw new Error(`send-code ${res.status} ${JSON.stringify(body)}`);
-  }
-  throw new Error("send-code 多次被限流");
-}
-
-async function waitCode(sinceMs) {
-  const deadline = Date.now() + 20000;
-  while (Date.now() < deadline) {
-    const list = await (await fetch(`${MAILPIT}/api/v1/messages?limit=30`)).json();
-    for (const m of list.messages ?? []) {
-      const to = (m.To ?? []).map((t) => String(t.Address ?? "").toLowerCase());
-      if (!to.includes(EMAIL.toLowerCase())) continue;
-      if (sinceMs && m.Created && Date.parse(m.Created) < sinceMs - 5000) continue;
-      const d = await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json();
-      const match = `${d.Subject ?? ""}\n${d.Text ?? ""}`.match(/(?<!\d)(\d{6})(?!\d)/);
-      if (match) return match[1];
-    }
-    await sleep(400);
-  }
-  throw new Error("验证码未到（mailsink）");
-}
-
-async function signIn(code) {
-  const { token, cookie } = await getCsrf();
-  const form = new URLSearchParams({
-    csrfToken: token,
-    callbackUrl: `${BASE}/account`,
-    email: EMAIL,
-    code,
-  });
-  const res = await fetch(`${BASE}/api/auth/callback/credentials`, {
-    method: "POST",
-    redirect: "manual",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
-    body: form.toString(),
-  });
-  assert.equal(res.status, 302, `signin ${res.status}`);
-  const payload = (res.headers.getSetCookie?.() ?? []).find((c) =>
-    c.includes("authjs.session-token"),
-  );
-  assert.ok(payload, "no authjs.session-token");
-  const [name, ...rest] = payload.split(";")[0].split("=");
-  return { name, value: rest.join("=") };
 }
 
 function makeCdp(ws) {
@@ -154,18 +85,9 @@ const PNG_1X1 = Buffer.from(
   "base64",
 );
 
-const sentAt = await sendCode();
-const code = await waitCode(sentAt);
-const session = await signIn(code);
-const cookieStr = `${session.name}=${session.value}`;
-
-const sessionRes = await fetch(`${BASE}/api/auth/session`, { headers: { Cookie: cookieStr } });
-const info = await sessionRes.json();
-const accessToken = info?.accessToken;
-assert.ok(accessToken, "accessToken");
-const userId = info.user?.user_id || info.userId;
+const session = await mtfSession(BASE);
+const { cookie: cookieStr, token: accessToken, userId } = session;
 const authHeaders = { Authorization: `Bearer ${accessToken}` };
-console.log("logged in as", info.user?.email, "user_id", userId);
 
 const meRes = await fetch(`${BASE}/backend-api/profiles/me`, { headers: authHeaders });
 assert.equal(meRes.status, 200, "profiles/me");

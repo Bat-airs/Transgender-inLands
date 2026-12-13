@@ -39,7 +39,7 @@
 | `/me/decor` | 我的 · 装饰编辑（左右列、元素拖拽、音乐/计数/留言板） | push | 登录 |
 | `/themes` | 我的 · 主题与外观 | push | 登录 |
 | `/admin` | 管理后台（概览/用户/举报/工单/配置/题库） | 我的 → 管理 | 按 RBAC |
-| `/login` | 登录（邮箱验证码 / MTF Auth） | push | 游客 |
+| `/login` | 登录（MTF Auth） | push | 游客 |
 
 ## 3. 信息架构与底部导航
 
@@ -69,7 +69,7 @@ Material 3 `NavigationBar`，5 个一级入口（始终可见，详情页 push �
 
 ## 5. 页面级设计要点（原生特有交互）
 
-1. **登录**：邮箱 → 验证码两步（6 位分格输入，自动读短信/粘贴板填充）；MTF Auth 走 Custom Tabs + PKCE 回调（`mtfinlands://auth`）。
+1. **登录**：MTF Auth 走 Custom Tabs + PKCE 回调（`mtfinlands://auth`）。
 2. **发现**：顶部大标题 + 搜索框；地区筛选为 FilterChip 横向滚动；名录卡片含头像/地区/标签。
 3. **广场**：卡片流（头像、正文截断、多图九宫格、点赞/评论/收藏行）；发帖页支持相册多选、图片编辑（裁切/压缩）、Markdown 与预览切换。
 4. **帖子详情**：图片查看器（双指缩放/滑动切换）、评论展开、下拉刷新、底栏评论输入框（键盘吸附）。
@@ -93,20 +93,18 @@ Material 3 `NavigationBar`，5 个一级入口（始终可见，详情页 push �
 
 ## 7. 后端改造清单（原生必需）
 
-1. **原生登录 token**：新增 `POST /backend-api/auth/native/email/verify`：校码后直接签发
-   accessToken（JWT, 15min）+ refreshToken（30d, 服务端可撤销），不依赖 Auth.js Cookie。
-2. **MTF Auth（OIDC）PKCE**：`GET /auth/native/authorize`（302 到 IDP，带 PKCE challenge）、
-   `POST /auth/native/callback`（code+verifier 换 token）；App 用 Custom Tabs 打开，深链回传。
-3. **SSE 鉴权**：确认 `/chat/events` 接受 `Authorization: Bearer`（当前实现继承中间件，应已支持，需实测）。
-4. **推送（可选）**：FCM token 注册接口 + 后台事件推送（M5）。
-5. **版本检查**：`GET /backend-api/app/version` 返回 latest/minSupported/下载地址。
-6. **CORS**：原生无需；但保留 Web 现有行为。
+1. **MTF Auth（OIDC）PKCE**：`GET /backend-api/auth/native/authorize`（302 到 IDP，带 PKCE challenge）、
+   `POST /backend-api/auth/native/callback`（code+verifier 换 token）；App 用 Custom Tabs 打开，深链回传。
+2. **SSE 鉴权**：确认 `/chat/events` 接受 `Authorization: Bearer`（当前实现继承中间件，应已支持，需实测）。
+3. **推送（可选）**：FCM token 注册接口 + 后台事件推送（M5）。
+4. **版本检查**：`GET /backend-api/app/version` 返回 latest/minSupported/下载地址。
+5. **CORS**：原生无需；但保留 Web 现有行为。
 
-> 1、2 是硬阻塞：没有它们 App 只能读不能登录写。需在后端先加，约 2–3 天（含测试）。
+> 原生登录需要先完成 MTF Auth 的 PKCE 回调集成。
 
 ## 8. 里程碑
 
-- **M0 骨架（3–4 天）**：工程/主题/导航/网络/登录（邮箱验证码）+ 发现页只读 + 底部导航。
+- **M0 骨架（3–4 天）**：工程/主题/导航/网络/登录（MTF Auth）+ 发现页只读 + 底部导航。
 - **M1 广场（4–5 天）**：帖子流、详情、评论、发帖（多图+Markdown）、点赞/收藏/举报。
 - **M2 聊天（4–5 天）**：会话列表、聊天、SSE 实时、未读、前台通知。
 - **M3 我的（5–6 天）**：账号资料、头像裁切、主页编辑、装饰编辑器（拖拽画布是最大块）。
@@ -124,7 +122,7 @@ Material 3 `NavigationBar`，5 个一级入口（始终可见，详情页 push �
 
 ## 11. 用户确认的补充（2026-12-11）
 
-- **登录双通道都必须做**：邮箱验证码登录 + MTF Auth（OIDC PKCE），缺一不可。
+- **认证系统**仅使用 MTF Auth（OIDC PKCE），以仓库根目录 AGENT.md 为准。
 - 视觉参考：QQ 的消息列表（头像 + 名称/等级 + 最后一条消息 + 时间 + 未读角标 + 免打扰图标、深色底、底部 4 tab）；X/Twitter 的信息流（全宽图片卡片、底部 5 tab、细线图标、胶囊高亮）。本 App 取两者的「深色底 + 底部导航 + 列表卡片」骨架，不照搬具体功能（频道/联系人/动态不是本项目模块）。
 - **本机 SDK 位置：`F:\dsh-sdk`**（platforms;android-35、build-tools;35.0.0、platform-tools、cmdline-tools 已装；无 emulator / system-image）。`ANDROID_HOME` / `ANDROID_SDK_ROOT` 已指向该路径。
 - 验证设备未定：模拟器（需再装 emulator + system-image，约 1.5 GB）或真机 USB 调试（需在手机上开 USB 调试并插线）。

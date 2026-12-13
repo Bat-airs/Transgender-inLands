@@ -15,7 +15,6 @@ interface Target {
   binaryUpload?: boolean;
   binaryResponse?: boolean;
   sseStream?: boolean;
-  forwardClientIp?: boolean;
 }
 
 const noStore = { "Cache-Control": "private, no-store" };
@@ -48,6 +47,10 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
     return { scope: null, path: "memorials" };
   }
 
+  if (parts.length === 2 && parts[0] === "suspension" && parts[1] === "appeal" && method === "POST") {
+    return { scope: "appeals:write", path: "suspension/appeal" };
+  }
+
   // 会话与自身实时权限查询
   if (parts.length === 2 && parts[0] === "auth" && parts[1] === "permissions" && method === "GET") {
     return { scope: "sessions:read", path: "auth/permissions" };
@@ -69,11 +72,6 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
       return { scope: "sessions:write", path: `auth/totp/${action}` };
     }
     return null;
-  }
-
-  // 本地邮箱验证码：发码为公开路由（后端自身三重限流），校码只走服务端内部调用
-  if (parts.length === 3 && parts[0] === "auth" && parts[1] === "email" && parts[2] === "send-code" && method === "POST") {
-    return { scope: null, path: "auth/email/send-code", maxBodyBytes: 10_000, forwardClientIp: true };
   }
 
   // 名录与个人扩展资料
@@ -150,6 +148,12 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
   if (parts.length === 4 && parts[0] === "posts" && isProjectIdentifier(parts[1], "post") && parts[2] === "comments" && isProjectIdentifier(parts[3], "cmt") && method === "DELETE") {
     return { scope: "posts:write", path: `posts/${parts[1]}/comments/${parts[3]}` };
   }
+  if (parts.length === 5 && parts[0] === "posts" && isProjectIdentifier(parts[1], "post") && parts[2] === "comments" && isProjectIdentifier(parts[3], "cmt") && parts[4] === "like" && ["POST", "DELETE"].includes(method)) {
+    return { scope: "posts:write", path: `posts/${parts[1]}/comments/${parts[3]}/like` };
+  }
+  if (parts.length === 2 && parts[0] === "users" && parts[1] === "mentions" && method === "GET") {
+    return { scope: "profiles:read", path: "users/mentions" };
+  }
   if (parts.length === 1 && parts[0] === "reports" && method === "POST") {
     return { scope: "social:write", path: "reports" };
   }
@@ -174,9 +178,15 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
     if (method === "GET") return { scope: "chat:read", path: "chat/conversations" };
     if (method === "POST") return { scope: "chat:write", path: "chat/conversations" };
   }
+  if (parts.length === 3 && parts[0] === "chat" && parts[1] === "conversations" && isProjectIdentifier(parts[2], "conv") && method === "DELETE") {
+    return { scope: "chat:write", path: `chat/conversations/${parts[2]}` };
+  }
   if (parts.length === 4 && parts[0] === "chat" && parts[1] === "conversations" && isProjectIdentifier(parts[2], "conv") && parts[3] === "messages") {
     if (method === "GET") return { scope: "chat:read", path: `chat/conversations/${parts[2]}/messages` };
     if (method === "POST") return { scope: "chat:write", path: `chat/conversations/${parts[2]}/messages` };
+  }
+  if (parts.length === 4 && parts[0] === "chat" && parts[1] === "conversations" && isProjectIdentifier(parts[2], "conv") && parts[3] === "archive" && ["POST", "DELETE"].includes(method)) {
+    return { scope: "chat:write", path: `chat/conversations/${parts[2]}/archive` };
   }
   if (parts.length === 2 && parts[0] === "chat" && parts[1] === "events" && method === "GET") {
     return { scope: "chat:read", path: "chat/events", sseStream: true };
@@ -196,10 +206,39 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
     if (method === "GET") return { scope: "tickets:read", path: "tickets" };
     if (method === "POST") return { scope: "tickets:write", path: "tickets" };
   }
+  if (parts.length === 3 && parts[0] === "tickets" && isProjectIdentifier(parts[1], "tkt") && parts[2] === "close" && method === "POST") {
+    return { scope: "tickets:write", path: `tickets/${parts[1]}/close` };
+  }
+
+  // 站内通知中心（REST + 实时 SSE 流，支持未过门禁成员接收系统/工单通知）
+  if (parts.length === 1 && parts[0] === "notifications" && method === "GET") {
+    return { scope: "profiles:read", path: "notifications" };
+  }
+  if (parts.length === 2 && parts[0] === "notifications" && parts[1] === "unread-count" && method === "GET") {
+    return { scope: "profiles:read", path: "notifications/unread-count" };
+  }
+  if (parts.length === 2 && parts[0] === "notifications" && parts[1] === "events" && method === "GET") {
+    return { scope: "profiles:read", path: "notifications/events", sseStream: true };
+  }
+  if (parts.length === 2 && parts[0] === "notifications" && parts[1] === "read-all" && method === "POST") {
+    return { scope: "profiles:write", path: "notifications/read-all" };
+  }
+  if (parts.length === 2 && parts[0] === "notifications" && parts[1] === "read" && method === "DELETE") {
+    return { scope: "profiles:write", path: "notifications/read" };
+  }
+  if (parts.length === 3 && parts[0] === "notifications" && isProjectIdentifier(parts[1], "noti") && parts[2] === "read" && method === "POST") {
+    return { scope: "profiles:write", path: `notifications/${parts[1]}/read` };
+  }
+  if (parts.length === 2 && parts[0] === "notifications" && isProjectIdentifier(parts[1], "noti") && method === "DELETE") {
+    return { scope: "profiles:write", path: `notifications/${parts[1]}` };
+  }
 
   // 管理后台（严格要求 admin:read / admin:write scope）
   if (parts.length === 2 && parts[0] === "admin" && parts[1] === "overview" && method === "GET") {
     return { scope: "admin:read", path: "admin/overview" };
+  }
+  if (parts.length === 2 && parts[0] === "admin" && parts[1] === "notifications" && method === "POST") {
+    return { scope: "admin:write", path: "admin/notifications" };
   }
   if (parts.length === 2 && parts[0] === "admin" && parts[1] === "users" && method === "GET") {
     return { scope: "admin:read", path: "admin/users" };
@@ -291,9 +330,6 @@ async function proxy(request: Request, splat: string) {
     const reqUrl = new URL(request.url);
     const upstream = new URL(target.path, backendApiBase());
     upstream.search = reqUrl.search;
-    const forwardedFor = target.forwardClientIp
-      ? (request.headers.get("x-forwarded-for") ?? request.headers.get("x-real-ip") ?? "")
-      : "";
 
     const response = await fetch(upstream, {
       method: request.method,
@@ -305,7 +341,6 @@ async function proxy(request: Request, splat: string) {
             : "application/json",
         ...(contentType ? { "Content-Type": contentType } : {}),
         ...(forwardAuth ? { Authorization: forwardAuth } : {}),
-        ...(forwardedFor ? { "X-Forwarded-For": forwardedFor } : {}),
       },
       body,
       cache: "no-store",

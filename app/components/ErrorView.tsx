@@ -1,4 +1,5 @@
 import { Link, isRouteErrorResponse, useLocation, useNavigate } from "react-router";
+import { apiErrorMessage } from "~/lib/api-error-messages";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
@@ -44,14 +45,13 @@ function resolveErrorInfo(error: unknown): ResolvedErrorInfo {
           ? error.statusText.trim()
           : "";
 
+    const detail = isGenericStatusText(rawDetail) ? null : apiErrorMessage("", rawDetail);
     if (error.status === 404) {
       return {
         status: 404,
         codeLabel: "404 · NOT FOUND",
         title: "找不到这片岛屿",
-        detail: isGenericStatusText(rawDetail)
-          ? "你访问的地址可能已移动、被删除，或暂时还没有内容。"
-          : rawDetail,
+        detail: detail ?? "你访问的地址可能已移动、被删除，或暂时还没有内容。",
         tone: "primary",
         kind: "not-found",
       };
@@ -62,11 +62,9 @@ function resolveErrorInfo(error: unknown): ResolvedErrorInfo {
         status: error.status,
         codeLabel: `${error.status} · ${error.status === 401 ? "UNAUTHORIZED" : "FORBIDDEN"}`,
         title: error.status === 401 ? "需要先登录后访问" : "暂无权限访问此页面",
-        detail: isGenericStatusText(rawDetail)
-          ? error.status === 401
-            ? "当前页面需要登录账号后才能查看。"
-            : "当前账号没有查看此资源的权限。"
-          : rawDetail,
+        detail: detail ?? (error.status === 401
+          ? "当前页面需要登录账号后才能查看。"
+          : "当前账号没有查看此资源的权限。"),
         tone: "warning",
         kind: "auth",
       };
@@ -76,9 +74,7 @@ function resolveErrorInfo(error: unknown): ResolvedErrorInfo {
       status: error.status,
       codeLabel: `HTTP ${error.status}`,
       title: "页面加载遇到了一点问题",
-      detail: isGenericStatusText(rawDetail)
-        ? "服务暂时未能完成请求，请稍后刷新或返回首页重试。"
-        : rawDetail,
+      detail: detail ?? "服务暂时未能完成请求，请稍后刷新或返回首页重试。",
       tone: "error",
       kind: "server",
     };
@@ -86,7 +82,7 @@ function resolveErrorInfo(error: unknown): ResolvedErrorInfo {
 
   const message =
     error instanceof Error && error.message.trim()
-      ? error.message.trim()
+      ? apiErrorMessage("", error.message)
       : "发生了意外错误，请刷新页面或返回首页重试。";
 
   return {

@@ -1,6 +1,7 @@
 export type ProjectIdentifierPrefix =
   | "user"
   | "sess"
+  | "susp"
   | "svc"
   | "jti"
   | "rt"
@@ -25,6 +26,7 @@ export type ProjectIdentifierPrefix =
   | "mem"
   | "txn"
   | "task"
+  | "noti"
   | "aud"
   | "err";
 

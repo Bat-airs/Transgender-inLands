@@ -1,17 +1,21 @@
+import { redirect } from "react-router";
 import { Auth, type AuthConfig } from "@auth/core";
 import { decodeJwt } from "jose";
+import { getMtfOidcConfig } from "./mtf-auth.server";
 import { isProjectIdentifier } from "~/lib/contracts/identifiers";
 import {
   issueProjectApiAccessToken,
   userScopesForRole,
 } from "./project-api-token.server";
 import {
+  type AppealStatus,
+  parseAppealStatus,
   BackendAuthError,
-  consumeEmailCode,
+
   provisionAuthUserSession,
   readBackendUserInfo,
   revokeBackendSession,
-  type BackendAuthSession,
+
 } from "./auth-backend.server";
 
 export interface AppSessionUser {
@@ -23,6 +27,7 @@ export interface AppSessionUser {
 }
 
 export interface AppSession {
+  appeal_status?: AppealStatus;
   user: AppSessionUser;
   expires: string;
   session_id: string;
@@ -34,21 +39,6 @@ export interface AppSession {
   roles?: string[];
   permissions?: string[];
   accessToken: string;
-}
-
-const ALLOWED_IDP_HINTS = new Set(["github", "google"]);
-
-export function getMtfOidcConfig() {
-  const issuer = (
-    process.env.MTF_AUTH_ISSUER?.trim() || "https://auth.mtf.mom/realms/prod"
-  ).replace(/\/+$/, "");
-  return {
-    issuer,
-    wellKnown: `${issuer}/.well-known/openid-configuration`,
-    clientId: process.env.MTF_AUTH_CLIENT_ID?.trim() || "app_JHQwKlsILxN1Y9hnZ6Rf",
-    clientSecret: process.env.MTF_AUTH_CLIENT_SECRET?.trim() || "",
-    adminRole: process.env.MTF_AUTH_ADMIN_ROLE?.trim() || "inlands-admin",
-  };
 }
 
 /**
@@ -131,7 +121,6 @@ function resolveProfile(
 
 export function buildAuthConfig(options?: {
   deviceLabel?: string | null;
-  extraAuthParams?: Record<string, string>;
 }): AuthConfig {
   const oidc = getMtfOidcConfig();
   const secret = process.env.AUTH_SECRET?.trim();
@@ -162,11 +151,11 @@ export function buildAuthConfig(options?: {
         idToken: false,
         checks: ["pkce", "state", "nonce"],
         clientId: oidc.clientId,
-        clientSecret: oidc.clientSecret || undefined,
+        clientSecret: oidc.clientSecret,
+        client: { token_endpoint_auth_method: oidc.dev ? "none" : "client_secret_basic" },
         authorization: {
           params: {
             scope: "openid profile email",
-            ...(options?.extraAuthParams ?? {}),
           },
         },
         profile(profile, tokens) {
@@ -196,67 +185,9 @@ export function buildAuthConfig(options?: {
           return { ...resolved, isAdmin };
         },
       },
-      {
-        // 本地邮箱验证码登录：不依赖 MTF Auth / Keycloak，身份由 Go 后端按 local 发行方落库。
-        id: "credentials",
-        name: "邮箱验证码",
-        type: "credentials",
-        credentials: {
-          email: { label: "邮箱", type: "email" },
-          code: { label: "验证码", type: "text" },
-        },
-        async authorize(credentials) {
-          const email =
-            typeof credentials?.email === "string" ? credentials.email.trim() : "";
-          const code =
-            typeof credentials?.code === "string" ? credentials.code.trim() : "";
-          if (!email || !/^[0-9]{6}$/.test(code)) return null;
-          try {
-            const backend = await consumeEmailCode(
-              email,
-              code,
-              options?.deviceLabel ?? null,
-            );
-            return {
-              id: backend.userId,
-              name: backend.profile.name,
-              email: backend.profile.email ?? email,
-              image: backend.profile.avatar,
-              displayName: backend.profile.displayName,
-              backendSession: backend,
-            };
-          } catch (err) {
-            console.error(
-              "[auth] email consume failed:",
-              err instanceof BackendAuthError ? err.code : "unknown",
-            );
-            return null;
-          }
-        },
-      },
     ],
     callbacks: {
       async jwt({ token, user, account }) {
-        if (account?.provider === "credentials") {
-          const backend = (user as unknown as Record<string, unknown> | null)
-            ?.backendSession as BackendAuthSession | undefined;
-          if (!backend) return null;
-          token.sub = backend.userId;
-          token.session_id = backend.sessionId;
-          token.session_valid = true;
-          token.is_admin = backend.isAdmin;
-          token.gate_passed = backend.gatePassed;
-          token.totp_required = backend.totpRequired;
-          token.roles = backend.roles;
-          token.permissions = backend.permissions;
-          token.profile_version = backend.profileVersion;
-          token.name = backend.profile.name;
-          token.displayName =
-            backend.profile.displayName ?? backend.profile.name;
-          token.email = backend.profile.email;
-          token.picture = backend.profile.avatar;
-          return token;
-        }
         if (account) {
           if (account.provider !== "mtf" || !user?.id) return null;
           let oidcClaims: Record<string, unknown> = {};
@@ -320,6 +251,14 @@ export function buildAuthConfig(options?: {
             claimIsAdmin,
           );
 
+          if (backendSession.appealStatus) {
+            return {
+              sub: backendSession.userId,
+              session_id: backendSession.sessionId,
+              session_valid: true,
+              appeal_status: backendSession.appealStatus,
+            };
+          }
           token.sub = backendSession.userId;
           token.session_id = backendSession.sessionId;
           token.session_valid = true;
@@ -350,6 +289,7 @@ export function buildAuthConfig(options?: {
 
         try {
           const status = await readBackendUserInfo(sub, sessionId);
+          token.appeal_status = status.appeal_status;
           (token as Record<string, unknown>).is_admin = status.is_admin;
           (token as Record<string, unknown>).gate_passed = status.gate_passed;
           (token as Record<string, unknown>).totp_required = !status.totp_verified;
@@ -365,9 +305,8 @@ export function buildAuthConfig(options?: {
               status.profile_version;
           }
         } catch (err) {
-          if (err instanceof BackendAuthError && err.status === 401) {
-            return null;
-          }
+          if (err instanceof BackendAuthError && err.status === 401) return null;
+          throw err;
         }
 
         (token as Record<string, unknown>).session_valid = true;
@@ -381,6 +320,17 @@ export function buildAuthConfig(options?: {
           isProjectIdentifier(t.sub, "user") &&
           isProjectIdentifier(t.session_id, "sess")
         ) {
+          const appealStatus = parseAppealStatus(t.appeal_status);
+          if (appealStatus) {
+            return {
+              user: { user_id: t.sub, name: null, email: null, displayName: null, avatar: null },
+              expires: session.expires,
+              session_id: t.session_id,
+              appeal_status: appealStatus,
+              profile_version: 0,
+              accessToken: await issueProjectApiAccessToken(t.sub, t.session_id, "appeals:write"),
+            };
+          }
           const isAdmin = t.is_admin === true;
           const gatePassed = t.gate_passed === true || isAdmin;
           const roles = Array.isArray(t.roles)
@@ -474,27 +424,16 @@ export function buildAuthConfig(options?: {
 
 export async function handleAuthRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  const extraAuthParams: Record<string, string> = {};
-
-  // 支持从登录页传递 login_hint 和 kc_idp_hint (github | google)
-  if (url.pathname.endsWith("/signin/mtf")) {
-    const loginHint = (url.searchParams.get("login_hint") ?? "").trim().slice(0, 254);
-    if (loginHint) extraAuthParams.login_hint = loginHint;
-    const idpHint = (url.searchParams.get("kc_idp_hint") ?? "").trim().toLowerCase();
-    if (idpHint && ALLOWED_IDP_HINTS.has(idpHint)) {
-      extraAuthParams.kc_idp_hint = idpHint;
-    }
+  // Auth.js 会把登录请求的查询参数合入授权 URL。客户端和回调参数只能由服务端生成。
+  if (url.pathname === "/api/auth/signin/mtf" && url.search) {
+    url.search = "";
+    request = new Request(url, request);
   }
-
   const deviceLabel = request.headers.get("user-agent")?.slice(0, 160) ?? null;
-  const response = await Auth(
-    request,
-    buildAuthConfig({ deviceLabel, extraAuthParams }),
-  );
-  return response;
+  return Auth(request, buildAuthConfig({ deviceLabel }));
 }
 
-export async function getServerSession(
+export async function readAppSession(
   request: Request,
 ): Promise<AppSession | null> {
   const origin =
@@ -532,6 +471,7 @@ export async function getServerSession(
       displayName: typeof u.displayName === "string" ? u.displayName : null,
       avatar: typeof u.avatar === "string" ? u.avatar : null,
     },
+    appeal_status: parseAppealStatus(data.appeal_status),
     expires: String(data.expires ?? ""),
     session_id: data.session_id,
     profile_version:
@@ -547,4 +487,10 @@ export async function getServerSession(
       : [],
     accessToken: data.accessToken,
   };
+}
+
+export async function getServerSession(request: Request): Promise<AppSession | null> {
+  const session = await readAppSession(request);
+  if (session?.appeal_status) throw redirect("/suspended");
+  return session;
 }

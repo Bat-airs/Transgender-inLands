@@ -1,74 +1,9 @@
 // 准入题库扩容验证：登录 → 抽题 → 确认 10 题 / 及格 8 分 / 判卷覆盖 10 题。
+import { mtfSession } from "./mtf-session.mjs";
 import assert from "node:assert/strict";
 
 const BASE = (process.env.BASE || "http://127.0.0.1:8787").replace(/\/+$/, "");
-const MAILPIT = (process.env.MAILPIT || "http://127.0.0.1:8025").replace(/\/+$/, "");
-
-function cookieHeader(setCookies) {
-  return (setCookies ?? []).map((c) => c.split(";")[0]).join("; ");
-}
-
-async function getCsrf() {
-  const res = await fetch(`${BASE}/api/auth/csrf`);
-  const cookies = res.headers.getSetCookie?.() ?? [];
-  const body = await res.json();
-  return { token: body.csrfToken, cookie: cookieHeader(cookies) };
-}
-
-async function sendCode(email) {
-  const res = await fetch(`${BASE}/backend-api/auth/email/send-code`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  return { status: res.status, body: await res.json().catch(() => null) };
-}
-
-async function waitForCode(email, timeoutMs = 10_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const list = await (await fetch(`${MAILPIT}/api/v1/messages?limit=30`)).json();
-    const hit = (list.messages ?? []).find((m) =>
-      (m.To ?? []).some((t) => String(t.Address ?? "").toLowerCase() === email.toLowerCase()),
-    );
-    if (hit) {
-      const detail = await (await fetch(`${MAILPIT}/api/v1/message/${hit.ID}`)).json();
-      const text = `${detail.Subject ?? ""}\n${detail.Text ?? ""}`;
-      const match = text.match(/(?<!\d)(\d{6})(?!\d)/);
-      if (match) return match[1];
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error(`未收到 ${email} 的验证码`);
-}
-
-async function signIn(email, code) {
-  const { token, cookie } = await getCsrf();
-  const form = new URLSearchParams({
-    csrfToken: token,
-    callbackUrl: `${BASE}/account`,
-    email,
-    code,
-  });
-  const res = await fetch(`${BASE}/api/auth/callback/credentials`, {
-    method: "POST",
-    redirect: "manual",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
-    body: form.toString(),
-  });
-  return { status: res.status, location: res.headers.get("location") ?? "", cookie: cookieHeader(res.headers.getSetCookie?.() ?? []) };
-}
-
-const user = `gatechk_${Date.now().toString(36)}@inlands.local`;
-const sent = await sendCode(user);
-assert.equal(sent.status, 200, `send-code status=${sent.status}`);
-const code = await waitForCode(user);
-const login = await signIn(user, code);
-assert.equal(login.status, 302, `login status=${login.status}`);
-assert.ok(!login.location.includes("error="), `login location=${login.location}`);
-const session = await (await fetch(`${BASE}/api/auth/session`, { headers: { Cookie: login.cookie } })).json();
-const token = session.accessToken;
-assert.ok(token, "缺少 accessToken");
+const { token } = await mtfSession(BASE);
 
 const paper = await (
   await fetch(`${BASE}/backend-api/quiz/gate?theme=med`, { headers: { Authorization: `Bearer ${token}` } })

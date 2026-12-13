@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
   redirect,
@@ -13,14 +13,18 @@ import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
-import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
 import ListItemAvatar from "@mui/material/ListItemAvatar";
 import ListItemButton from "@mui/material/ListItemButton";
+import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
@@ -28,6 +32,13 @@ import SendRoundedIcon from "@mui/icons-material/SendRounded";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
+import SupportAgentRoundedIcon from "@mui/icons-material/SupportAgentRounded";
+import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
+import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
+import UnarchiveOutlinedIcon from "@mui/icons-material/UnarchiveOutlined";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
+import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded";
+import { alpha } from "@mui/material/styles";
 import { isProjectIdentifier } from "~/lib/contracts/identifiers";
 import { hasPermission, RBAC_PERMS } from "~/lib/contracts/rbac";
 import { getServerSession } from "~/lib/server/auth.server";
@@ -36,6 +47,8 @@ import { backendRequest } from "~/lib/client/api";
 import { useAppSession } from "~/lib/client/session-context";
 import { subscribeBackendSSE } from "~/lib/client/sse";
 import { formatChatTimestamp, formatRelativeTime } from "~/lib/posts-shared";
+import { AdaptiveDialog } from "~/components/AdaptiveDialog";
+import { CircularLoader } from "~/components/CircularLoader";
 import { GateRequiredView } from "~/components/GateRequiredView";
 
 interface PeerSummary {
@@ -49,13 +62,23 @@ interface LastMessageSummary {
   created_at: number;
 }
 
+interface TicketSummary {
+  ticket_id: string;
+  status: "open" | "closed" | string;
+  owner_user_id: string;
+  owner_name: string | null;
+}
+
 interface ConversationItem {
   conv_id: string;
-  kind: "dm" | "group";
+  kind: "dm" | "group" | "ticket";
   title: string;
   role: string;
+  archived?: boolean;
+  archived_at?: number | null;
   updated_at: number;
   peer: PeerSummary | null;
+  ticket?: TicketSummary | null;
   last_message: LastMessageSummary | null;
 }
 
@@ -65,6 +88,7 @@ interface ChatMessageItem {
   sender_user_id: string;
   sender_name: string | null;
   sender_avatar: string | null;
+  sender_is_support?: boolean;
   body: string;
   created_at: number;
   is_mine: boolean;
@@ -76,6 +100,7 @@ interface SSEMessagePayload {
   sender_user_id: string;
   sender_name: string | null;
   sender_avatar: string | null;
+  sender_is_support?: boolean;
   body: string;
   created_at: number;
 }
@@ -83,15 +108,7 @@ interface SSEMessagePayload {
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getServerSession(request);
   if (!session) return redirect("/login?callbackUrl=/chat");
-  if (!hasPermission(session, RBAC_PERMS.CHAT_USE)) {
-    return {
-      gateLocked: true,
-      conversations: [] as ConversationItem[],
-      initialConvId: "",
-      initialMessages: [] as ChatMessageItem[],
-      serverNow: Math.floor(Date.now() / 1000),
-    };
-  }
+  const canNormalChat = hasPermission(session, RBAC_PERMS.CHAT_USE);
 
   const url = new URL(request.url);
   const requestedConv = url.searchParams.get("conv")?.trim() ?? "";
@@ -102,14 +119,25 @@ export async function loader({ request }: LoaderFunctionArgs) {
   ).catch(() => ({ conversations: [] as ConversationItem[] }));
 
   const conversations = data.conversations ?? [];
+  if (!canNormalChat && conversations.length === 0) {
+    return {
+      gateLocked: true,
+      ticketOnlyMode: true,
+      conversations: [] as ConversationItem[],
+      initialConvId: "",
+      initialMessages: [] as ChatMessageItem[],
+      serverNow: Math.floor(Date.now() / 1000),
+    };
+  }
   const validRequested =
     requestedConv && isProjectIdentifier(requestedConv, "conv")
       ? requestedConv
       : "";
+  const firstUnarchived = conversations.find((c) => !c.archived);
   const activeConvId =
     (validRequested && conversations.some((c) => c.conv_id === validRequested)
       ? validRequested
-      : conversations[0]?.conv_id) ?? "";
+      : (firstUnarchived ?? conversations[0])?.conv_id) ?? "";
 
   let initialMessages: ChatMessageItem[] = [];
   if (activeConvId) {
@@ -122,6 +150,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   return {
     gateLocked: false,
+    ticketOnlyMode: !canNormalChat,
     conversations,
     initialConvId: activeConvId,
     initialMessages,
@@ -133,12 +162,16 @@ function conversationDisplayName(c: ConversationItem): string {
   if (c.kind === "dm") {
     return c.peer?.display_name || "私信对话";
   }
+  if (c.kind === "ticket") {
+    return c.title || "工单支持会话";
+  }
   return c.title || "群聊";
 }
 
 export default function ChatPage() {
   const {
     gateLocked,
+    ticketOnlyMode,
     conversations: loaderConvs,
     initialConvId,
     initialMessages,
@@ -150,10 +183,27 @@ export default function ChatPage() {
 
   const [conversations, setConversations] = useState<ConversationItem[]>(loaderConvs);
   const [activeConvId, setActiveConvId] = useState<string>(initialConvId);
+  const [listView, setListView] = useState<"active" | "archived">(() => {
+    const initial = loaderConvs.find((c) => c.conv_id === initialConvId);
+    if (initial?.archived) return "archived";
+    if (!loaderConvs.some((c) => !c.archived) && loaderConvs.some((c) => c.archived)) {
+      return "archived";
+    }
+    return "active";
+  });
   const [messages, setMessages] = useState<ChatMessageItem[]>(initialMessages);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [closingTicket, setClosingTicket] = useState(false);
+  const [archivingConvId, setArchivingConvId] = useState<string | null>(null);
+  const [deletingConvId, setDeletingConvId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ConversationItem | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    mouseX: number;
+    mouseY: number;
+    conv: ConversationItem;
+  } | null>(null);
   const [mobileShowThread, setMobileShowThread] = useState(Boolean(searchParams.get("conv")));
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -207,7 +257,7 @@ export default function ChatPage() {
   }, []);
 
   const isGateBlocked =
-    gateLocked || Boolean(session && !hasPermission(session, RBAC_PERMS.CHAT_USE));
+    gateLocked && conversations.length === 0;
 
   // 静默维护后台 SSE 实时消息订阅（带自动重连与令牌续签，不向用户暴露底层传输状态）
   useEffect(() => {
@@ -216,6 +266,60 @@ export default function ChatPage() {
       onEvent: (eventName, rawData) => {
         if (eventName === "conversation.created") {
           void refreshConversations();
+          return;
+        }
+        if (eventName === "conversation.deleted") {
+          try {
+            const payload = JSON.parse(rawData) as { conv_id?: string };
+            if (payload.conv_id) {
+              setConversations((prev) => prev.filter((c) => c.conv_id !== payload.conv_id));
+              if (activeConvIdRef.current === payload.conv_id) {
+                setActiveConvId("");
+                setMessages([]);
+                setMobileShowThread(false);
+              }
+            }
+          } catch {
+            // ignore
+          }
+          return;
+        }
+        if (eventName === "conversation.archived") {
+          try {
+            const payload = JSON.parse(rawData) as {
+              conv_id?: string;
+              archived?: boolean;
+              archived_at?: number | null;
+            };
+            if (payload.conv_id && typeof payload.archived === "boolean") {
+              setConversations((prev) =>
+                prev.map((c) =>
+                  c.conv_id === payload.conv_id
+                    ? { ...c, archived: payload.archived, archived_at: payload.archived_at ?? null }
+                    : c,
+                ),
+              );
+            }
+          } catch {
+            // ignore
+          }
+          return;
+        }
+        if (eventName === "ticket.updated") {
+          try {
+            const payload = JSON.parse(rawData) as { conv_id?: string; status?: string };
+            if (payload.conv_id && payload.status) {
+              setConversations((prev) =>
+                prev.map((c) =>
+                  c.conv_id === payload.conv_id && c.ticket
+                    ? { ...c, ticket: { ...c.ticket, status: payload.status! } }
+                    : c,
+                ),
+              );
+            }
+          } catch {
+            // ignore
+          }
           return;
         }
         if (eventName === "message.created") {
@@ -318,10 +422,151 @@ export default function ChatPage() {
     }
   };
 
+  const handleCloseActiveTicket = async () => {
+    if (!activeConv?.ticket || activeConv.ticket.status === "closed" || closingTicket) return;
+    setClosingTicket(true);
+    try {
+      await backendRequest(`tickets/${activeConv.ticket.ticket_id}/close`, { method: "POST" });
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.conv_id === activeConv.conv_id && c.ticket
+            ? { ...c, ticket: { ...c.ticket, status: "closed" } }
+            : c,
+        ),
+      );
+      enqueueSnackbar("工单已关闭", { variant: "info" });
+    } catch (err) {
+      enqueueSnackbar(err instanceof Error ? err.message : "关闭工单失败", { variant: "error" });
+    } finally {
+      setClosingTicket(false);
+    }
+  };
+
+  const activeList = useMemo(
+    () => conversations.filter((c) => !c.archived),
+    [conversations],
+  );
+  const archivedList = useMemo(
+    () => conversations.filter((c) => Boolean(c.archived)),
+    [conversations],
+  );
+  const visibleConversations = listView === "archived" ? archivedList : activeList;
+
+  const handleToggleArchive = async (convId: string, nextArchived: boolean) => {
+    if (archivingConvId === convId) return;
+    setArchivingConvId(convId);
+    const prevConvs = conversations;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const nextConvs = conversations.map((c) =>
+      c.conv_id === convId
+        ? { ...c, archived: nextArchived, archived_at: nextArchived ? nowSec : null }
+        : c,
+    );
+    setConversations(nextConvs);
+
+    // 若当前查看的会话被移出当前视图，自动切到该视图下一条会话
+    if (activeConvId === convId) {
+      const remaining = nextConvs.filter((c) =>
+        listView === "archived" ? Boolean(c.archived) : !c.archived,
+      );
+      const nextActive = remaining[0]?.conv_id ?? "";
+      setActiveConvId(nextActive);
+      if (nextActive) {
+        setSearchParams(
+          (prev) => {
+            const p = new URLSearchParams(prev);
+            p.set("conv", nextActive);
+            return p;
+          },
+          { replace: true },
+        );
+        void fetchMessages(nextActive);
+      } else {
+        setMessages([]);
+        setMobileShowThread(false);
+      }
+    }
+
+    try {
+      await backendRequest(`chat/conversations/${convId}/archive`, {
+        method: nextArchived ? "POST" : "DELETE",
+      });
+      enqueueSnackbar(nextArchived ? "会话已归档" : "已取消归档", {
+        variant: "info",
+      });
+    } catch (err) {
+      setConversations(prevConvs);
+      enqueueSnackbar(err instanceof Error ? err.message : "操作失败", {
+        variant: "error",
+      });
+    } finally {
+      setArchivingConvId(null);
+    }
+  };
+
+  const handleOpenContextMenu = (
+    e: React.MouseEvent,
+    conv: ConversationItem,
+  ) => {
+    e.preventDefault();
+    setContextMenu({
+      mouseX: e.clientX + 2,
+      mouseY: e.clientY - 4,
+      conv,
+    });
+  };
+
+  const handleConfirmDeleteConversation = async () => {
+    if (!deleteTarget || deletingConvId) return;
+    const convId = deleteTarget.conv_id;
+    setDeletingConvId(convId);
+    const prevConvs = conversations;
+    const nextConvs = conversations.filter((c) => c.conv_id !== convId);
+    setConversations(nextConvs);
+    setDeleteTarget(null);
+
+    if (activeConvId === convId) {
+      const remaining = nextConvs.filter((c) =>
+        listView === "archived" ? Boolean(c.archived) : !c.archived,
+      );
+      const nextActive = remaining[0]?.conv_id ?? "";
+      setActiveConvId(nextActive);
+      if (nextActive) {
+        setSearchParams(
+          (prev) => {
+            const p = new URLSearchParams(prev);
+            p.set("conv", nextActive);
+            return p;
+          },
+          { replace: true },
+        );
+        void fetchMessages(nextActive);
+      } else {
+        setMessages([]);
+        setMobileShowThread(false);
+      }
+    }
+
+    try {
+      await backendRequest(`chat/conversations/${convId}`, { method: "DELETE" });
+      enqueueSnackbar("会话已删除", { variant: "info" });
+    } catch (err) {
+      setConversations(prevConvs);
+      enqueueSnackbar(err instanceof Error ? err.message : "删除会话失败", {
+        variant: "error",
+      });
+    } finally {
+      setDeletingConvId(null);
+    }
+  };
+
   if (isGateBlocked) {
     return (
       <Box sx={{ flex: 1, p: { xs: 2, sm: 3 }, overflowY: "auto" }}>
-        <GateRequiredView featureName="消息聊天" />
+        <GateRequiredView
+          featureName="消息聊天"
+          description="通过准入答题即可与成员私信聊天；如需人工申诉或求助，可直接前往「工单支持」开启专属工单会话。"
+        />
       </Box>
     );
   }
@@ -381,20 +626,64 @@ export default function ChatPage() {
             px: 2.25,
             display: "flex",
             alignItems: "center",
+            justifyContent: "space-between",
             borderBottom: "1px solid",
             borderColor: "divider",
             flexShrink: 0,
           }}
         >
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-            消息
-          </Typography>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+              {ticketOnlyMode ? "工单会话" : "消息"}
+            </Typography>
+            {ticketOnlyMode && (
+              <Chip size="small" color="warning" variant="outlined" label="仅工单" sx={{ height: 20, fontSize: "0.7rem" }} />
+            )}
+          </Stack>
+          <Button component={Link} to="/tickets" size="small" startIcon={<SupportAgentRoundedIcon fontSize="small" />}>
+            工单
+          </Button>
+        </Box>
+
+        <Box sx={{ borderBottom: "1px solid", borderColor: "divider", px: 1, flexShrink: 0 }}>
+          <Tabs
+            value={listView}
+            onChange={(_e, v) => setListView(v as "active" | "archived")}
+            variant="fullWidth"
+            sx={{
+              minHeight: 40,
+              "& .MuiTab-root": { minHeight: 40, py: 0.75, fontSize: "0.82rem", fontWeight: 600 },
+            }}
+          >
+            <Tab value="active" label={`进行中 (${activeList.length})`} />
+            <Tab value="archived" label={`已归档 (${archivedList.length})`} />
+          </Tabs>
         </Box>
 
         <List disablePadding sx={{ p: 1, flex: 1, overflowY: "auto" }}>
-          {conversations.map((c) => {
+          {visibleConversations.length === 0 ? (
+            <Stack spacing={1.25} sx={{ alignItems: "center", textAlign: "center", py: 6, px: 2 }}>
+              <ArchiveOutlinedIcon sx={{ fontSize: 34, color: "text.disabled" }} />
+              <Typography variant="body2" color="text.secondary">
+                {listView === "archived"
+                  ? "暂无已归档会话"
+                  : archivedList.length > 0
+                    ? "所有会话都已归档"
+                    : "暂无进行中的会话"}
+              </Typography>
+              {listView === "active" && archivedList.length > 0 && (
+                <Button size="small" variant="outlined" onClick={() => setListView("archived")}>
+                  查看已归档 ({archivedList.length})
+                </Button>
+              )}
+            </Stack>
+          ) : (
+          visibleConversations.map((c) => {
             const name = conversationDisplayName(c);
             const selected = c.conv_id === activeConvId;
+            const isTicket = c.kind === "ticket";
+            const ticketClosed = isTicket && c.ticket?.status === "closed";
+            const isArchived = Boolean(c.archived);
             const timeStr = formatRelativeTime(
               c.last_message?.created_at ?? c.updated_at,
               serverNow,
@@ -404,40 +693,73 @@ export default function ChatPage() {
                 key={c.conv_id}
                 selected={selected}
                 onClick={() => selectConversation(c.conv_id)}
-                sx={{ borderRadius: "12px", mb: 0.5, py: 1.25, alignItems: "center" }}
+                onContextMenu={(e) => handleOpenContextMenu(e, c)}
+                sx={{
+                  borderRadius: "12px",
+                  mb: 0.5,
+                  py: 1.25,
+                  alignItems: "center",
+                }}
               >
                 <ListItemAvatar sx={{ minWidth: 52 }}>
-                  <Avatar
-                    src={c.peer?.avatar ?? undefined}
-                    alt={name}
-                    sx={{ width: 42, height: 42 }}
-                  >
-                    {name.slice(0, 1)}
-                  </Avatar>
+                  {isTicket ? (
+                    <Avatar
+                      sx={(theme) => ({
+                        width: 42,
+                        height: 42,
+                        bgcolor: ticketClosed
+                          ? "action.selected"
+                          : alpha(theme.palette.info.main, theme.palette.mode === "dark" ? 0.24 : 0.14),
+                        color: ticketClosed ? "text.secondary" : "info.main",
+                      })}
+                    >
+                      <SupportAgentRoundedIcon fontSize="small" />
+                    </Avatar>
+                  ) : (
+                    <Avatar
+                      src={c.peer?.avatar ?? undefined}
+                      alt={name}
+                      sx={{ width: 42, height: 42 }}
+                    >
+                      {name.slice(0, 1)}
+                    </Avatar>
+                  )}
                 </ListItemAvatar>
                 <ListItemText
                   primary={
                     <Stack
                       direction="row"
-                      spacing={1}
+                      spacing={0.75}
                       sx={{ alignItems: "center", justifyContent: "space-between" }}
                     >
-                      <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600 }}>
-                        {name}
-                      </Typography>
+                      <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", minWidth: 0 }}>
+                        <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600 }}>
+                          {name}
+                        </Typography>
+                        {isTicket && (
+                          <Chip
+                            size="small"
+                            color={ticketClosed ? "default" : "info"}
+                            variant="outlined"
+                            label={ticketClosed ? "已关闭" : "工单"}
+                            sx={{ height: 18, fontSize: "0.66rem", "& .MuiChip-label": { px: 0.6 } }}
+                          />
+                        )}
+                      </Stack>
                       <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
                         {timeStr}
                       </Typography>
                     </Stack>
                   }
-                  secondary={c.last_message?.body || "暂无消息，打个招呼吧"}
+                  secondary={c.last_message?.body || (isTicket ? "专属工单支持会话" : "暂无消息，打个招呼吧")}
                   slotProps={{
                     secondary: { noWrap: true, variant: "body2", sx: { fontSize: "0.82rem" } },
                   }}
                 />
               </ListItemButton>
             );
-          })}
+          })
+          )}
         </List>
       </Box>
 
@@ -475,7 +797,21 @@ export default function ChatPage() {
                 >
                   <ArrowBackRoundedIcon fontSize="small" />
                 </IconButton>
-                {activeConv.peer ? (
+                {activeConv.kind === "ticket" ? (
+                  <Avatar
+                    sx={(theme) => ({
+                      width: 38,
+                      height: 38,
+                      bgcolor:
+                        activeConv.ticket?.status === "closed"
+                          ? "action.selected"
+                          : alpha(theme.palette.info.main, theme.palette.mode === "dark" ? 0.24 : 0.14),
+                      color: activeConv.ticket?.status === "closed" ? "text.secondary" : "info.main",
+                    })}
+                  >
+                    <SupportAgentRoundedIcon fontSize="small" />
+                  </Avatar>
+                ) : activeConv.peer ? (
                   <Box
                     component={Link}
                     to={`/u/${activeConv.peer.user_id}`}
@@ -517,15 +853,67 @@ export default function ChatPage() {
                     )}
                     <Chip
                       size="small"
-                      label={activeConv.kind === "dm" ? "私信" : `群聊 · ${activeConv.role}`}
+                      color={
+                        activeConv.kind === "ticket"
+                          ? activeConv.ticket?.status === "closed"
+                            ? "default"
+                            : "info"
+                          : "default"
+                      }
+                      label={
+                        activeConv.kind === "dm"
+                          ? "私信"
+                          : activeConv.kind === "ticket"
+                            ? activeConv.ticket?.status === "closed"
+                              ? "工单 · 已关闭"
+                              : "工单 · 处理中"
+                            : `群聊 · ${activeConv.role}`
+                      }
                       variant="outlined"
                       sx={{ height: 20, fontSize: "0.72rem" }}
                     />
+                    {activeConv.archived && (
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        label="已归档"
+                        sx={{ height: 20, fontSize: "0.7rem" }}
+                      />
+                    )}
                   </Stack>
                 </Box>
               </Stack>
 
-              <Stack direction="row" spacing={0.5}>
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+                {activeConv.kind === "ticket" && activeConv.ticket?.status === "open" && (
+                  <Button
+                    size="small"
+                    color="inherit"
+                    variant="outlined"
+                    startIcon={<CheckCircleOutlineRoundedIcon fontSize="small" />}
+                    disabled={closingTicket}
+                    onClick={() => void handleCloseActiveTicket()}
+                    sx={{ mr: 0.5 }}
+                  >
+                    {closingTicket ? "关闭中..." : "关闭工单"}
+                  </Button>
+                )}
+                <Tooltip title="会话操作（归档 / 删除）">
+                  <IconButton
+                    size="small"
+                    aria-label="会话操作"
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setContextMenu({
+                        mouseX: rect.left,
+                        mouseY: rect.bottom + 4,
+                        conv: activeConv,
+                      });
+                    }}
+                  >
+                    <MoreVertRoundedIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
                 {activeConv.peer && (
                   <Tooltip title="查看对方主页">
                     <IconButton
@@ -564,6 +952,49 @@ export default function ChatPage() {
                 flexDirection: "column",
               }}
             >
+              {loadingMsgs ? (
+                <Box
+                  sx={{
+                    flex: 1,
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <CircularLoader size={48} thickness={4} py={0} />
+                </Box>
+              ) : (
+                <>
+              {/* 顶部工单专属会话说明卡 */}
+              {activeConv.kind === "ticket" && activeConv.ticket && (
+                <Stack
+                  spacing={1}
+                  sx={{ alignItems: "center", textAlign: "center", pt: 1, pb: 3 }}
+                >
+                  <Avatar
+                    sx={(theme) => ({
+                      width: 52,
+                      height: 52,
+                      bgcolor: alpha(theme.palette.info.main, theme.palette.mode === "dark" ? 0.24 : 0.14),
+                      color: "info.main",
+                    })}
+                  >
+                    <SupportAgentRoundedIcon />
+                  </Avatar>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                    {activeConv.title}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    工单编号：{activeConv.ticket.ticket_id}
+                    {activeConv.ticket.owner_name ? ` · 发起人：${activeConv.ticket.owner_name}` : ""}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 420 }}>
+                    这是一个专属的工单支持会话，管理员与支持团队的回复会实时送达这里。
+                  </Typography>
+                </Stack>
+              )}
+
               {/* 顶部对方资料摘要（类似 X 私信顶部居中头卡） */}
               {activeConv.kind === "dm" && activeConv.peer && (
                 <Stack
@@ -615,11 +1046,7 @@ export default function ChatPage() {
                 </Stack>
               )}
 
-              {loadingMsgs ? (
-                <Box sx={{ m: "auto" }}>
-                  <CircularProgress size={26} />
-                </Box>
-              ) : messages.length === 0 ? (
+              {messages.length === 0 ? (
                 <Box sx={{ m: "auto", textAlign: "center" }}>
                   <Typography variant="body2" color="text.secondary">
                     会话已建立，发送第一条消息打个招呼吧～
@@ -658,44 +1085,83 @@ export default function ChatPage() {
                           mt: showTimestamp ? 0 : sameSenderAsPrev ? 0.5 : 1.75,
                         }}
                       >
-                        <Tooltip
-                          title={formatChatTimestamp(m.created_at, serverNow)}
-                          placement={m.is_mine ? "left" : "right"}
-                          enterDelay={400}
-                        >
-                          <Box
-                            sx={{
-                              maxWidth: { xs: "80%", md: "62%" },
-                              px: 2,
-                              py: 1,
-                              borderRadius: "20px",
-                              bgcolor: m.is_mine ? "primary.main" : "action.hover",
-                              color: m.is_mine ? "primary.contrastText" : "text.primary",
-                            }}
+                        <Box sx={{ maxWidth: { xs: "80%", md: "62%" } }}>
+                          {activeConv.kind === "ticket" && !m.is_mine && !sameSenderAsPrev && (
+                            <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", mb: 0.4, px: 0.5 }}>
+                              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                                {m.sender_name || (m.sender_is_support ? "群岛支持" : "工单发起人")}
+                              </Typography>
+                              {m.sender_is_support && (
+                                <Chip
+                                  size="small"
+                                  color="info"
+                                  label="官方支持"
+                                  sx={{ height: 17, fontSize: "0.65rem", "& .MuiChip-label": { px: 0.6 } }}
+                                />
+                              )}
+                            </Stack>
+                          )}
+                          <Tooltip
+                            title={formatChatTimestamp(m.created_at, serverNow)}
+                            placement={m.is_mine ? "left" : "right"}
+                            enterDelay={400}
                           >
-                            <Typography
-                              variant="body2"
+                            <Box
                               sx={{
-                                whiteSpace: "pre-wrap",
-                                wordBreak: "break-word",
-                                lineHeight: 1.55,
-                                fontSize: "0.94rem",
+                                px: 2,
+                                py: 1,
+                                borderRadius: "20px",
+                                bgcolor: m.is_mine ? "primary.main" : "action.hover",
+                                color: m.is_mine ? "primary.contrastText" : "text.primary",
                               }}
                             >
-                              {m.body}
-                            </Typography>
-                          </Box>
-                        </Tooltip>
+                              <Typography
+                                variant="body2"
+                                sx={{
+                                  whiteSpace: "pre-wrap",
+                                  wordBreak: "break-word",
+                                  lineHeight: 1.55,
+                                  fontSize: "0.94rem",
+                                }}
+                              >
+                                {m.body}
+                              </Typography>
+                            </Box>
+                          </Tooltip>
+                        </Box>
                       </Stack>
                     </Box>
                   );
                 })
               )}
               <div ref={bottomRef} />
+                </>
+              )}
             </Box>
 
             <Divider />
 
+            {activeConv.kind === "ticket" && activeConv.ticket?.status === "closed" ? (
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                spacing={1.25}
+                sx={{
+                  px: 2.5,
+                  py: 1.75,
+                  alignItems: { sm: "center" },
+                  justifyContent: "space-between",
+                  flexShrink: 0,
+                  bgcolor: "action.hover",
+                }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  该工单已关闭，对话记录已归档。如需继续求助请前往工单支持开启新工单。
+                </Typography>
+                <Button component={Link} to="/tickets" size="small" variant="outlined" sx={{ flexShrink: 0 }}>
+                  新建工单
+                </Button>
+              </Stack>
+            ) : (
             <Box
               component="form"
               onSubmit={handleSend}
@@ -713,7 +1179,11 @@ export default function ChatPage() {
                 multiline
                 maxRows={5}
                 fullWidth
-                placeholder="输入消息，按 Enter 发送（Shift+Enter 换行）…"
+                placeholder={
+                  activeConv.kind === "ticket"
+                    ? "补充工单说明或回复支持团队，按 Enter 发送…"
+                    : "输入消息，按 Enter 发送（Shift+Enter 换行）…"
+                }
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
@@ -733,6 +1203,7 @@ export default function ChatPage() {
                 发送
               </Button>
             </Box>
+            )}
           </>
         ) : (
           <Box sx={{ m: "auto", p: 4, textAlign: "center" }}>
@@ -740,6 +1211,95 @@ export default function ChatPage() {
           </Box>
         )}
       </Box>
+
+      {/* 右键会话框上下文菜单：归档 / 删除 */}
+      <Menu
+        open={Boolean(contextMenu)}
+        onClose={() => setContextMenu(null)}
+        anchorReference="anchorPosition"
+        anchorPosition={
+          contextMenu
+            ? { top: contextMenu.mouseY, left: contextMenu.mouseX }
+            : undefined
+        }
+        slotProps={{
+          paper: {
+            elevation: 6,
+            sx: { minWidth: 164, borderRadius: "12px", p: 0.5 },
+          },
+        }}
+      >
+        <MenuItem
+          disabled={!contextMenu || archivingConvId === contextMenu.conv.conv_id}
+          onClick={() => {
+            if (!contextMenu) return;
+            const target = contextMenu.conv;
+            setContextMenu(null);
+            void handleToggleArchive(target.conv_id, !Boolean(target.archived));
+          }}
+          sx={{ borderRadius: "8px", py: 0.9 }}
+        >
+          <ListItemIcon>
+            {contextMenu?.conv.archived ? (
+              <UnarchiveOutlinedIcon fontSize="small" />
+            ) : (
+              <ArchiveOutlinedIcon fontSize="small" />
+            )}
+          </ListItemIcon>
+          <ListItemText
+            primary={contextMenu?.conv.archived ? "取消归档" : "归档会话"}
+            slotProps={{ primary: { variant: "body2", sx: { fontWeight: 500 } } }}
+          />
+        </MenuItem>
+        <MenuItem
+          disabled={!contextMenu || deletingConvId === contextMenu.conv.conv_id}
+          onClick={() => {
+            if (!contextMenu) return;
+            const target = contextMenu.conv;
+            setContextMenu(null);
+            setDeleteTarget(target);
+          }}
+          sx={{ borderRadius: "8px", py: 0.9, color: "error.main" }}
+        >
+          <ListItemIcon sx={{ color: "error.main" }}>
+            <DeleteOutlineRoundedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary="删除会话"
+            slotProps={{ primary: { variant: "body2", sx: { fontWeight: 600 } } }}
+          />
+        </MenuItem>
+      </Menu>
+
+      <AdaptiveDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="确认删除该会话？"
+        maxWidth="xs"
+        loading={Boolean(deletingConvId)}
+        actions={
+          <>
+            <Box />
+            <Stack direction="row" spacing={1}>
+              <Button disabled={Boolean(deletingConvId)} onClick={() => setDeleteTarget(null)}>
+                取消
+              </Button>
+              <Button
+                color="error"
+                variant="contained"
+                disabled={Boolean(deletingConvId)}
+                onClick={() => void handleConfirmDeleteConversation()}
+              >
+                确认删除
+              </Button>
+            </Stack>
+          </>
+        }
+      >
+        <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.65 }}>
+          删除「{deleteTarget ? conversationDisplayName(deleteTarget) : ""}」后，该会话及此前聊天记录将从你的列表中清除（不影响对方保存的历史记录）。确定继续吗？
+        </Typography>
+      </AdaptiveDialog>
     </Box>
   );
 }

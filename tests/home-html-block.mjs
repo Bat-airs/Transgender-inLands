@@ -1,19 +1,18 @@
 // 个人主页「普通 HTML vs 沙盒」端到端验证：真实浏览器渲染 + 脚本隔离 + 编辑页说明。
 // 用法：node tests/home-html-block.mjs
+import { mtfSession } from "./mtf-session.mjs";
 import assert from "node:assert/strict";
-import { execSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 const BASE = (process.env.BASE || "http://127.0.0.1:8787").replace(/\/+$/, "");
-const MAILPIT = (process.env.MAILPIT || "http://127.0.0.1:8025").replace(/\/+$/, "");
 const CHROME = process.env.CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const PORT = Number(process.env.HOME_CDP_PORT || 9341);
 const OUT = path.resolve("tests/.shots");
 fs.mkdirSync(OUT, { recursive: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const cookieHeader = (setCookies) => (setCookies ?? []).map((c) => c.split(";")[0]).join("; ");
 
 let passed = 0;
 async function test(name, fn) {
@@ -22,58 +21,6 @@ async function test(name, fn) {
   console.log("✓", name);
 }
 
-async function getCsrf() {
-  const res = await fetch(`${BASE}/api/auth/csrf`);
-  const cookies = res.headers.getSetCookie?.() ?? [];
-  const body = await res.json();
-  return { token: body.csrfToken, cookie: cookieHeader(cookies) };
-}
-
-async function sendCode(email) {
-  const res = await fetch(`${BASE}/backend-api/auth/email/send-code`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  return { status: res.status, body: await res.json().catch(() => null) };
-}
-
-async function waitForCode(email, timeoutMs = 15000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const list = await (await fetch(`${MAILPIT}/api/v1/messages?limit=30`)).json();
-    const hit = (list.messages ?? []).find((m) =>
-      (m.To ?? []).some((t) => String(t.Address ?? "").toLowerCase() === email.toLowerCase()),
-    );
-    if (hit) {
-      const d = await (await fetch(`${MAILPIT}/api/v1/message/${hit.ID}`)).json();
-      const m = `${d.Subject ?? ""}\n${d.Text ?? ""}`.match(/(?<!\d)(\d{6})(?!\d)/);
-      if (m) return m[1];
-    }
-    await sleep(300);
-  }
-  throw new Error("验证码未到");
-}
-
-async function signIn(email, code) {
-  const { token, cookie } = await getCsrf();
-  const form = new URLSearchParams({ csrfToken: token, callbackUrl: `${BASE}/account`, email, code });
-  const res = await fetch(`${BASE}/api/auth/callback/credentials`, {
-    method: "POST",
-    redirect: "manual",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
-    body: form.toString(),
-  });
-  assert.equal(res.status, 302, `signIn ${res.status}`);
-  return { cookie: cookieHeader(res.headers.getSetCookie?.() ?? []), sessionToken: (res.headers.getSetCookie?.() ?? []).find((c) => c.includes("authjs.session-token")) };
-}
-
-async function getSession(cookie) {
-  const res = await fetch(`${BASE}/api/auth/session`, { headers: { Cookie: cookie } });
-  return res.json();
-}
-
-const email = `homehtml_${Date.now().toString(36)}@inlands.local`;
 const MD = [
   "# 主页测试",
   "",
@@ -89,23 +36,8 @@ const MD = [
   "",
 ].join("\n");
 
-// 1. 注册 + 登录 + 过准入
-const sent = await sendCode(email);
-assert.equal(sent.status, 200, "send-code");
-const code = await waitForCode(email);
-const auth = await signIn(email, code);
-const session = await getSession(auth.cookie);
-const token = session.accessToken;
-const userId = session.user?.user_id;
-assert.ok(typeof userId === "string" && userId.startsWith("user_"), "user_id");
-const sql = [
-  `UPDATE users SET gate_passed=1 WHERE email='${email}';`,
-  `DELETE FROM rbac_user_roles WHERE user_id=(SELECT user_id FROM users WHERE email='${email}');`,
-  `INSERT INTO rbac_user_roles (user_id, role_code, granted_by, reason, created_at) SELECT user_id,'member','system','html_test',UNIX_TIMESTAMP() FROM users WHERE email='${email}';`,
-].join("\n");
-execSync(`wsl -d archlinux -- bash -lc "sudo -n docker exec -i transgender-inlands-v1-mysql-1 mysql -uroot -pinlands_root_pass inlands"`, { input: sql });
-execSync(`wsl -d archlinux -- bash -lc "sudo -n docker exec -i transgender-inlands-v1-redis-1 redis-cli FLUSHDB"`, { stdio: "ignore" });
-
+const sess = await mtfSession(BASE);
+const { token, userId } = sess;
 // 2. 激活资料 + 写主页
 const api = (path, init = {}) =>
   fetch(`${BASE}/backend-api/${path}`, {
@@ -188,11 +120,6 @@ try {
   });
   const cd = makeCdp(ws);
   await cd("Network.enable");
-  const sess = (() => {
-    const raw = (auth.cookie ?? "").split("; ").find((c) => c.startsWith("authjs.session-token"));
-    const [name, ...rest] = raw.split("=");
-    return { name, value: rest.join("=") };
-  })();
   for (const domain of ["127.0.0.1", "localhost"]) {
     await cd("Network.setCookie", {
       name: sess.name,

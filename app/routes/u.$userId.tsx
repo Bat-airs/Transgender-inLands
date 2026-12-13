@@ -51,7 +51,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!isProjectIdentifier(userId, "user")) {
     throw new Response("无效的用户标识符", { status: 404 });
   }
-  const session = await getServerSession(request).catch(() => null);
+  const session = await getServerSession(request);
   try {
     const profile = await backendServerGet<PublicProfileDetail>(
       `profiles/${userId}`,
