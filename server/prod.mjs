@@ -64,7 +64,9 @@ function applyBaseSecurityHeaders(req, res) {
       "frame-src 'self' data: blob: https:",
       "object-src 'none'",
       "base-uri 'self'",
-      "form-action 'self'",
+      // 登录表单会 302 跳到 MTF Auth（跨域）：CSP 的 form-action 校验的是表单提交
+      // 最终落点，只写 'self' 会让浏览器在中转 302 处直接中止（ERR_ABORTED，页面停在原地）。
+      "form-action 'self' https://auth.mtf.mom",
       "frame-ancestors 'none'",
     ].join("; "),
   );
