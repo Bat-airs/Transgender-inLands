@@ -24,6 +24,7 @@ import ssrBaseHref from "~/styles/ssr-base.css?url";
 import { ErrorView } from "~/components/ErrorView";
 import { MuiToastContent } from "~/components/MuiToastContent";
 import { WorkspaceShell } from "~/components/WorkspaceShell";
+import { TotpGate } from "~/components/TotpGate";
 
 export const links: LinksFunction = () => [
   { rel: "stylesheet", href: ssrBaseHref },
@@ -109,6 +110,7 @@ export default function App() {
             <WorkspaceShell session={session} reducedMotion={reducedMotion}>
               <Outlet />
             </WorkspaceShell>
+            <TotpGate />
           </SnackbarProvider>
         </LocalizationProvider>
       )}

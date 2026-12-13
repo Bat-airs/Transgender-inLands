@@ -76,6 +76,9 @@ func Open(ctx context.Context, mysqlDSN, redisURL, redisPrefix, migrationSQL str
 	if err := s.ensureCoinTasksUpgrade(ctx); err != nil {
 		return nil, err
 	}
+	if err := s.ensureTotpUpgrade(ctx); err != nil {
+		return nil, err
+	}
 	if err := s.seedDefaults(ctx); err != nil {
 		return nil, err
 	}
@@ -150,8 +153,23 @@ func (s *Store) ensureCoinTasksUpgrade(ctx context.Context) error {
 	return nil
 }
 
-func (s *Store) ensurePostsUpgrade(ctx context.Context) error {	// 对已存在的旧库做幂等升级，确保 posts 支持草稿、Tag、图片和评论计数
-	_, _ = s.DB.ExecContext(ctx, `ALTER TABLE posts MODIFY COLUMN status ENUM('draft','active','hidden','deleted') NOT NULL DEFAULT 'active'`)
+// ensureTotpUpgrade 为 App 两步验证（TOTP）补齐列：用户密钥/开关/确认时间与会话已验证标记。
+func (s *Store) ensureTotpUpgrade(ctx context.Context) error {
+	userCols := []struct{ col, ddl string }{
+		{"totp_secret", `ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64) NULL`},
+		{"totp_enabled", `ALTER TABLE users ADD COLUMN totp_enabled TINYINT(1) NOT NULL DEFAULT 0`},
+		{"totp_confirmed_at", `ALTER TABLE users ADD COLUMN totp_confirmed_at BIGINT NULL`},
+	}
+	for _, c := range userCols {
+		if err := s.ensureColumn(ctx, "users", c.col, c.ddl); err != nil {
+			return err
+		}
+	}
+	return s.ensureColumn(ctx, "auth_sessions", "totp_verified_at",
+		`ALTER TABLE auth_sessions ADD COLUMN totp_verified_at BIGINT NULL`)
+}
+
+func (s *Store) ensurePostsUpgrade(ctx context.Context) error {	// 对已存在的旧库做幂等升级，确保 posts 支持草稿、Tag、图片和评论计数	_, _ = s.DB.ExecContext(ctx, `ALTER TABLE posts MODIFY COLUMN status ENUM('draft','active','hidden','deleted') NOT NULL DEFAULT 'active'`)
 	_, _ = s.DB.ExecContext(ctx, `ALTER TABLE posts MODIFY COLUMN body MEDIUMTEXT NOT NULL`)
 	cols := []struct {
 		name string

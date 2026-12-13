@@ -46,8 +46,8 @@ func Load() (*Config, error) {
 		BootstrapAdminEmail: strings.ToLower(strings.TrimSpace(os.Getenv("BOOTSTRAP_ADMIN_EMAIL"))),
 		EmailCodeTTL:        parseDurationOr("EMAIL_CODE_TTL", 10*time.Minute),
 	}
-	if len(cfg.AuthSecret) < 16 {
-		return nil, fmt.Errorf("AUTH_SECRET must be at least 16 characters")
+	if len(cfg.AuthSecret) < 32 {
+		return nil, fmt.Errorf("AUTH_SECRET must be at least 32 characters (use a random 64-char hex string)")
 	}
 	if cfg.MySQLDSN == "" {
 		return nil, fmt.Errorf("MYSQL_DSN is required")

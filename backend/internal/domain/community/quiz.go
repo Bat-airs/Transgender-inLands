@@ -631,6 +631,14 @@ func (h *Handler) SubmitGate(c *gin.Context) {
 	}
 
 	items := make([]gin.H, 0, len(qids))
+	// 逐题明细里先只放「答没答对」，正确答案/解析在确认通过后再回填：
+	// 否则一小时 8 次 × 10 题就能把整套题库扒光（2026-12-13 安全审计 §8）。
+	type gradedQuestion struct {
+		index int
+		q     quizQuestionRow
+		raw   any
+	}
+	graded := make([]gradedQuestion, 0, len(qids))
 	score := 0
 	correctCount := 0
 	computedMax := 0
@@ -644,21 +652,18 @@ func (h *Handler) SubmitGate(c *gin.Context) {
 			correctCount++
 		}
 		items = append(items, gin.H{
-			"qst_id":       q.QstID,
-			"cat":          q.Cat,
-			"type":         q.QType,
-			"prompt":       q.Prompt,
-			"img":          q.Img,
-			"score":        q.Score,
-			"kind":         q.GateKind,
-			"ok":           ok,
-			"unknown":      unknown,
-			"chosen_text":  chosenDisplayText(q.QType, rawChoice),
-			"correct_text": strings.Join(q.correctTexts(), "、"),
-			"why":          q.Why,
-			"src_name":     q.SrcName,
-			"src_url":      q.SrcURL,
+			"qst_id":      q.QstID,
+			"cat":         q.Cat,
+			"type":        q.QType,
+			"prompt":      q.Prompt,
+			"img":         q.Img,
+			"score":       q.Score,
+			"kind":        q.GateKind,
+			"ok":          ok,
+			"unknown":     unknown,
+			"chosen_text": chosenDisplayText(q.QType, rawChoice),
 		})
+		graded = append(graded, gradedQuestion{index: len(items) - 1, q: q, raw: rawChoice})
 	}
 
 	if computedMax > 0 {
@@ -668,6 +673,16 @@ func (h *Handler) SubmitGate(c *gin.Context) {
 		passScore = maxScore
 	}
 	passed := score >= passScore
+
+	// 通过后才下发正确答案与解析。
+	if passed {
+		for _, g := range graded {
+			items[g.index]["correct_text"] = strings.Join(g.q.correctTexts(), "、")
+			items[g.index]["why"] = g.q.Why
+			items[g.index]["src_name"] = g.q.SrcName
+			items[g.index]["src_url"] = g.q.SrcURL
+		}
+	}
 
 	now := time.Now().Unix()
 	if passed && h.RBAC != nil {

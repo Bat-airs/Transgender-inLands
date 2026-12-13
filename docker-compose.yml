@@ -5,13 +5,15 @@ services:
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-inlands}
       MYSQL_USER: ${MYSQL_USER:-inlands}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-inlands_pass}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-inlands_root_pass}
+      # 安全审计 §7：不再提供弱默认口令，必须在 .env 里显式设置
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required (use a random 32+ byte value)}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     ports:
-      - "${MYSQL_HOST_PORT:-13306}:3306"
+      # 只绑本机回环；不要暴露到 0.0.0.0
+      - "127.0.0.1:${MYSQL_HOST_PORT:-13306}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
@@ -23,16 +25,24 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    # 安全审计 §7：Redis 必须带密码，且只绑本机
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     ports:
-      - "${REDIS_HOST_PORT:-16379}:6379"
+      - "127.0.0.1:${REDIS_HOST_PORT:-16379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$${REDIS_PASSWORD}\" ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
 
   # 本地临时邮件通道（Mailpit 等价物，随项目镜像构建，无需外网拉镜像）：
   # SMTP :1025 仅供容器网络内后端使用；Web 查看界面只绑 127.0.0.1:8025
@@ -65,8 +75,8 @@ services:
       MTF_AUTH_CLIENT_SECRET: ${MTF_AUTH_CLIENT_SECRET:-}
       MTF_AUTH_ADMIN_ROLE: ${MTF_AUTH_ADMIN_ROLE:-inlands-admin}
       BACKEND_ADDR: ":4000"
-      MYSQL_DSN: "${MYSQL_USER:-inlands}:${MYSQL_PASSWORD:-inlands_pass}@tcp(mysql:3306)/${MYSQL_DATABASE:-inlands}?parseTime=true&charset=utf8mb4&loc=UTC"
-      REDIS_URL: "redis://redis:6379/0"
+      MYSQL_DSN: "${MYSQL_USER:-inlands}:${MYSQL_PASSWORD:?}@tcp(mysql:3306)/${MYSQL_DATABASE:-inlands}?parseTime=true&charset=utf8mb4&loc=UTC"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?}@redis:6379/0"
       REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-inlands:prod:}
       UPLOAD_DIR: "/data/uploads"
       SMTP_ADDR: "${SMTP_ADDR:-mailsink:1025}"
@@ -95,14 +105,16 @@ services:
       NODE_ENV: production
       PORT: "3000"
       APP_URL: ${APP_URL:-http://127.0.0.1:8787}
-      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
+      # 安全审计 §12：Host 头由反代固定后再开 true；本地开发默认关闭。
+      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-false}
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required}
       MTF_AUTH_ISSUER: ${MTF_AUTH_ISSUER:-https://auth.mtf.mom/realms/prod}
       MTF_AUTH_CLIENT_ID: ${MTF_AUTH_CLIENT_ID:-app_JHQwKlsILxN1Y9hnZ6Rf}
       MTF_AUTH_CLIENT_SECRET: ${MTF_AUTH_CLIENT_SECRET:-}
       BACKEND_API_BASE: "http://backend:4000/backend-api"
     ports:
-      - "${WEB_HOST_PORT:-8787}:3000"
+      # 安全审计 §7：只绑本机回环。手机调试走 adb reverse，公网部署由反代转发到 127.0.0.1。
+      - "127.0.0.1:${WEB_HOST_PORT:-8787}:3000"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/backend-api/healthz"]
       interval: 10s

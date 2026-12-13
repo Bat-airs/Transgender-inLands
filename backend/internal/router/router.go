@@ -68,6 +68,13 @@ func New(st *store.Store, verifier *auth.TokenVerifier, oidcClient *auth.OIDCCli
 		api.DELETE("/auth/sessions", mw.RequirePermission("sessions:write", rbac.PermAuthSessionManage), authH.RevokeOtherSessions)
 		api.DELETE("/auth/sessions/:session_id", mw.RequirePermission("sessions:write", rbac.PermAuthSessionManage), authH.RevokeOneSession)
 
+		// App 两步验证（TOTP）：未完成验证的会话只能访问 status / verify / permissions / sessions
+		api.GET("/auth/totp/status", mw.RequirePermission("sessions:read", rbac.PermAuthSessionManage), authH.TotpStatus)
+		api.POST("/auth/totp/setup", mw.RequirePermission("sessions:write", rbac.PermAuthSessionManage), authH.TotpSetup)
+		api.POST("/auth/totp/enable", mw.RequirePermission("sessions:write", rbac.PermAuthSessionManage), authH.TotpEnable)
+		api.POST("/auth/totp/verify", mw.RequirePermission("sessions:write", rbac.PermAuthSessionManage), authH.TotpVerify)
+		api.POST("/auth/totp/disable", mw.RequirePermission("sessions:write", rbac.PermAuthSessionManage), authH.TotpDisable)
+
 		// 站点公共只读数据（供 React Router Server Loader 直接读取）
 		api.GET("/site/config", profH.SiteConfig)
 		api.GET("/site/home", profH.SiteHome)

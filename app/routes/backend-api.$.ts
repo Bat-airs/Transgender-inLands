@@ -59,6 +59,18 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
     return { scope: "sessions:write", path: `auth/sessions/${parts[2]}` };
   }
 
+  // App 两步验证（TOTP）：status 只读，其余动作需要 sessions:write
+  if (parts.length === 3 && parts[0] === "auth" && parts[1] === "totp") {
+    const action = parts[2];
+    if (action === "status" && method === "GET") {
+      return { scope: "sessions:read", path: "auth/totp/status" };
+    }
+    if (["setup", "enable", "verify", "disable"].includes(action) && method === "POST") {
+      return { scope: "sessions:write", path: `auth/totp/${action}` };
+    }
+    return null;
+  }
+
   // 本地邮箱验证码：发码为公开路由（后端自身三重限流），校码只走服务端内部调用
   if (parts.length === 3 && parts[0] === "auth" && parts[1] === "email" && parts[2] === "send-code" && method === "POST") {
     return { scope: null, path: "auth/email/send-code", maxBodyBytes: 10_000, forwardClientIp: true };
@@ -102,7 +114,8 @@ export function classifyBackendRoute(parts: string[], method: string): Target | 
     return { scope: null, path: "tags" };
   }
   if (parts.length === 1 && parts[0] === "files" && method === "POST") {
-    return { scope: "posts:write", path: "files", binaryUpload: true, maxBodyBytes: 6_000_000 };
+    // 与后端 UploadFile 的上限保持一致：音频 15MB + multipart 头部余量
+    return { scope: "posts:write", path: "files", binaryUpload: true, maxBodyBytes: 16_000_000 };
   }
   if (parts.length === 2 && parts[0] === "files" && isProjectIdentifier(parts[1], "file") && method === "GET") {
     return { scope: null, path: `files/${parts[1]}`, binaryResponse: true };

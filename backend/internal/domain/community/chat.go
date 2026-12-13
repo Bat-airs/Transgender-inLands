@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
+	"github.com/luminet2023/transgender-inlands/backend/internal/ratelimit"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
 )
 
@@ -299,6 +300,12 @@ func (h *Handler) SendMessage(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
+	// 防刷屏：同一用户 1 分钟最多 30 条
+	if r := ratelimit.Allow(ctx, h.Store.Redis, h.Store.RedisPrefix,
+		"chatmsg:"+userID, 30, time.Minute); !r.Allowed {
+		httpx.SendRateLimited(c, r.RetryAfter, "发得太快了，等一秒再发。")
+		return
+	}
 	var exists int
 	if err := h.Store.DB.QueryRowContext(ctx,
 		`SELECT 1 FROM chat_members WHERE conv_id = ? AND user_id = ?`, convID, userID,
@@ -378,3 +385,4 @@ func (h *Handler) SendMessage(c *gin.Context) {
 		"is_mine":        true,
 	})
 }
+

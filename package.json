@@ -29,6 +29,7 @@
     "isbot": "^5.1.28",
     "jose": "6.2.12",
     "notistack": "^3.0.2",
+    "qrcode.react": "^4.2.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-router": "^7.6.2",

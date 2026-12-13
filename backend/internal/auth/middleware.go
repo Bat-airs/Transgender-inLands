@@ -52,6 +52,14 @@ func (m *Middleware) RequireServiceScope(scope string) gin.HandlerFunc {
 	}
 }
 
+// totpPendingAllowed 是「两步验证未完成」时仍可访问的接口白名单。
+var totpPendingAllowed = map[string]struct{}{
+	"/backend-api/auth/totp/status":     {},
+	"/backend-api/auth/totp/verify":     {},
+	"/backend-api/auth/permissions":     {},
+	"/backend-api/auth/sessions":        {},
+}
+
 func (m *Middleware) verifyActiveUserSession(c *gin.Context, scope string) (userID, sessionID string, ok bool) {
 	vt, reason := m.Verifier.Verify(c.GetHeader("Authorization"), scope, id.User)
 	if reason != "" {
@@ -64,14 +72,16 @@ func (m *Middleware) verifyActiveUserSession(c *gin.Context, scope string) (user
 	}
 	var revokedAt sql.NullInt64
 	var expiresAt int64
+	var totpVerifiedAt sql.NullInt64
 	var status string
+	var totpEnabled bool
 	err := m.Store.DB.QueryRowContext(c.Request.Context(),
-		`SELECT s.revoked_at, s.expires_at, u.status
+		`SELECT s.revoked_at, s.expires_at, s.totp_verified_at, u.status, u.totp_enabled
 		 FROM auth_sessions s
 		 JOIN users u ON u.user_id = s.user_id
 		 WHERE s.session_id = ? AND s.user_id = ?`,
 		vt.SessionID, vt.Subject,
-	).Scan(&revokedAt, &expiresAt, &status)
+	).Scan(&revokedAt, &expiresAt, &totpVerifiedAt, &status, &totpEnabled)
 	if err != nil || revokedAt.Valid || expiresAt <= time.Now().Unix() {
 		httpx.SendAuthorizationFailure(c, "token_revoked")
 		return "", "", false
@@ -83,6 +93,13 @@ func (m *Middleware) verifyActiveUserSession(c *gin.Context, scope string) (user
 	if status == "deleted" {
 		httpx.SendDetailError(c, http.StatusForbidden, "account_deleted")
 		return "", "", false
+	}
+	if totpEnabled && !totpVerifiedAt.Valid {
+		if _, allowed := totpPendingAllowed[c.FullPath()]; !allowed {
+			c.Header("X-Required-Action", "totp")
+			httpx.SendDetailError(c, http.StatusForbidden, "totp_required")
+			return "", "", false
+		}
 	}
 	return vt.Subject, vt.SessionID, true
 }

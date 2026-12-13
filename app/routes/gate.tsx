@@ -92,9 +92,9 @@ interface GradedItem {
   ok: boolean;
   unknown: boolean;
   chosen_text: string;
-  correct_text: string;
-  why: string;
-  src_name: string;
+  correct_text?: string;
+  why?: string;
+  src_name?: string;
   src_url: string;
 }
 
@@ -796,12 +796,17 @@ export default function GatePage() {
 
                     <Typography variant="body2" color="text.secondary">
                       你选了：<strong>{it.chosen_text || "未作答"}</strong>
-                      {!it.ok && (
+                      {!it.ok && it.correct_text && (
                         <>
                           {"　"}正确答案：
                           <Box component="strong" sx={{ color: "text.primary" }}>
                             {it.correct_text}
                           </Box>
+                        </>
+                      )}
+                      {!it.ok && !it.correct_text && (
+                        <>
+                          {"　"}正确答案与解析会在通过后一起给出。
                         </>
                       )}
                     </Typography>

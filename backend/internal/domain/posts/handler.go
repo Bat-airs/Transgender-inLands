@@ -16,6 +16,7 @@ import (
 	"github.com/luminet2023/transgender-inlands/backend/internal/auth"
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/profiles"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
+	"github.com/luminet2023/transgender-inlands/backend/internal/ratelimit"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
 )
@@ -100,6 +101,11 @@ func parseImagesJSON(raw string) []ImageItem {
 // 支持图片（≤5MB）与个人主页装饰用音频（≤15MB）。
 func (h *Handler) UploadFile(c *gin.Context) {
 	userID := auth.UserID(c)
+	if r := ratelimit.Allow(c.Request.Context(), h.Store.Redis, h.Store.RedisPrefix,
+		"upload:"+userID, 200, 24*time.Hour); !r.Allowed {
+		httpx.SendRateLimited(c, r.RetryAfter, "今天上传的文件太多了，明天再试。")
+		return
+	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxAudioBytes+64*1024)
 
 	fh, err := c.FormFile("file")
@@ -984,6 +990,11 @@ func (h *Handler) ListBookmarks(c *gin.Context) {
 // POST /backend-api/reports (user scope: social:write)
 func (h *Handler) CreateReport(c *gin.Context) {
 	userID := auth.UserID(c)
+	if r := ratelimit.Allow(c.Request.Context(), h.Store.Redis, h.Store.RedisPrefix,
+		"report:"+userID, 30, 24*time.Hour); !r.Allowed {
+		httpx.SendRateLimited(c, r.RetryAfter, "举报提交得太频繁，请稍后再试。")
+		return
+	}
 	var req struct {
 		TargetType string `json:"target_type"`
 		TargetID   string `json:"target_id"`
@@ -1058,6 +1069,7 @@ func (h *Handler) ListComments(c *gin.Context) {
 		        ru.display_name, ru.name
 		 FROM post_comments c
 		 JOIN users u ON u.user_id = c.user_id
+		 JOIN posts p ON p.post_id = c.post_id AND p.status = 'active'
 		 LEFT JOIN users ru ON ru.user_id = c.reply_to_user_id
 		 WHERE c.post_id = ? AND c.status = 'active'
 		 ORDER BY c.created_at ASC LIMIT 500`,
@@ -1219,3 +1231,5 @@ func (h *Handler) DeleteComment(c *gin.Context) {
 	httpx.NoStore(c)
 	c.JSON(http.StatusOK, gin.H{"deleted": true, "cmt_id": cmtID})
 }
+
+

@@ -50,6 +50,10 @@ func main() {
 		Addr:              cfg.Addr,
 		Handler:           engine,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       20 * time.Second,
+		// 聊天 SSE 是长连接，写超时交给各 handler 自己控制，这里不设全局值。
+		WriteTimeout: 0,
+		IdleTimeout:  90 * time.Second,
 	}
 
 	go func() {

@@ -139,6 +139,22 @@ describe("Project HS256 JWT & Route Classifier", () => {
     expect(classifyBackendRoute(["auth", "sessions", uid], "DELETE")).toBeNull();
     expect(classifyBackendRoute(["..", "etc", "passwd"], "GET")).toBeNull();
 
+    // App 两步验证（TOTP）
+    expect(classifyBackendRoute(["auth", "totp", "status"], "GET")).toEqual({
+      scope: "sessions:read",
+      path: "auth/totp/status",
+    });
+    expect(classifyBackendRoute(["auth", "totp", "setup"], "POST")).toEqual({
+      scope: "sessions:write",
+      path: "auth/totp/setup",
+    });
+    expect(classifyBackendRoute(["auth", "totp", "verify"], "POST")).toEqual({
+      scope: "sessions:write",
+      path: "auth/totp/verify",
+    });
+    expect(classifyBackendRoute(["auth", "totp", "setup"], "GET")).toBeNull();
+    expect(classifyBackendRoute(["auth", "totp", "nope"], "POST")).toBeNull();
+
     const pid = createProjectIdentifier("post");
     const cid = createProjectIdentifier("cmt");
     const fid = createProjectIdentifier("file");
@@ -154,7 +170,7 @@ describe("Project HS256 JWT & Route Classifier", () => {
       scope: "posts:write",
       path: "files",
       binaryUpload: true,
-      maxBodyBytes: 6_000_000,
+      maxBodyBytes: 16_000_000,
     });
     expect(classifyBackendRoute(["auth", "permissions"], "GET")).toEqual({
       scope: "sessions:read",
@@ -552,3 +568,4 @@ describe("MUI Theme System (per-theme radius + composable surface x geometry)", 
     }
   });
 });
+

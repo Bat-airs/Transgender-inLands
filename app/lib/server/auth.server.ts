@@ -29,6 +29,8 @@ export interface AppSession {
   profile_version: number;
   is_admin?: boolean;
   gate_passed?: boolean;
+  /** 该账号开启了 App 两步验证，但当前会话还没通过 TOTP 校验。 */
+  totp_required?: boolean;
   roles?: string[];
   permissions?: string[];
   accessToken: string;
@@ -244,6 +246,7 @@ export function buildAuthConfig(options?: {
           token.session_valid = true;
           token.is_admin = backend.isAdmin;
           token.gate_passed = backend.gatePassed;
+          token.totp_required = backend.totpRequired;
           token.roles = backend.roles;
           token.permissions = backend.permissions;
           token.profile_version = backend.profileVersion;
@@ -322,6 +325,7 @@ export function buildAuthConfig(options?: {
           token.session_valid = true;
           token.is_admin = backendSession.isAdmin;
           token.gate_passed = backendSession.gatePassed;
+          token.totp_required = backendSession.totpRequired;
           token.roles = backendSession.roles;
           token.permissions = backendSession.permissions;
           token.profile_version = backendSession.profileVersion;
@@ -348,6 +352,7 @@ export function buildAuthConfig(options?: {
           const status = await readBackendUserInfo(sub, sessionId);
           (token as Record<string, unknown>).is_admin = status.is_admin;
           (token as Record<string, unknown>).gate_passed = status.gate_passed;
+          (token as Record<string, unknown>).totp_required = !status.totp_verified;
           (token as Record<string, unknown>).roles = status.roles;
           (token as Record<string, unknown>).permissions = status.permissions;
           if (status.profile) {
@@ -436,6 +441,7 @@ export function buildAuthConfig(options?: {
                 : 1,
             ...(isAdmin ? { is_admin: true } : {}),
             gate_passed: gatePassed,
+            ...(t.totp_required === true ? { totp_required: true } : {}),
             roles,
             permissions,
             accessToken,
@@ -532,6 +538,7 @@ export async function getServerSession(
       typeof data.profile_version === "number" ? data.profile_version : 1,
     ...(data.is_admin === true ? { is_admin: true } : {}),
     gate_passed: data.gate_passed === true || data.is_admin === true,
+    ...(data.totp_required === true ? { totp_required: true } : {}),
     roles: Array.isArray(data.roles)
       ? data.roles.filter((r): r is string => typeof r === "string")
       : [],

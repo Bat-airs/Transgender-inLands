@@ -19,6 +19,7 @@ export interface BackendAuthSession {
   isNewUser: boolean;
   isAdmin: boolean;
   gatePassed: boolean;
+  totpRequired: boolean;
   roles: string[];
   permissions: string[];
   profileVersion: number;
@@ -37,6 +38,7 @@ export interface UserInfoStatus {
   profile_version: number;
   is_admin: boolean;
   gate_passed: boolean;
+  totp_verified: boolean;
   roles: string[];
   permissions: string[];
   profile: UserSummary | null;
@@ -159,6 +161,7 @@ function parseAuthSession(raw: Record<string, unknown>): BackendAuthSession {
     isNewUser: Boolean(raw.is_new_user),
     isAdmin: Boolean(raw.is_admin),
     gatePassed: Boolean(raw.gate_passed),
+    totpRequired: raw.totp_required === true,
     roles: stringArray(raw.roles),
     permissions: stringArray(raw.permissions),
     profileVersion:
@@ -221,6 +224,7 @@ async function profileRequest(
       typeof raw?.profile_version === "number" ? raw.profile_version : 1,
     is_admin: Boolean(raw?.is_admin),
     gate_passed: Boolean(raw?.gate_passed),
+    totp_verified: raw?.totp_verified !== false,
     roles: stringArray(raw?.roles),
     permissions: stringArray(raw?.permissions),
     profile: p

@@ -118,13 +118,16 @@ class MainActivity : ComponentActivity() {
             mediaPlaybackRequiresUserGesture = false
             useWideViewPort = true
             loadWithOverviewMode = true
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             setSupportZoom(false)
             builtInZoomControls = false
             displayZoomControls = false
             textZoom = 100
             allowFileAccess = false
-            allowContentAccess = true
+            allowContentAccess = false
+            allowFileAccessFromFileURLs = false
+            allowUniversalAccessFromFileURLs = false
+            setGeolocationEnabled(false)
             setSupportMultipleWindows(true)
             userAgentString = "$userAgentString MtfInlandsAndroid/1.0"
         }
@@ -167,6 +170,16 @@ class MainActivity : ComponentActivity() {
             ) {
                 if (!request.isForMainFrame) return
                 showError(request.url.toString(), error.description?.toString())
+            }
+
+            /** 证书错误一律拒绝，不给「继续访问」的口子。 */
+            override fun onReceivedSslError(
+                view: WebView,
+                handler: android.webkit.SslErrorHandler,
+                error: android.net.http.SslError,
+            ) {
+                handler.cancel()
+                showError(error.url, "证书校验失败：${error.primaryError}")
             }
 
             override fun onRenderProcessGone(
@@ -274,11 +287,24 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun resolveBaseUrl(): String {
-        intent?.getStringExtra("url")?.takeIf { it.isNotBlank() }?.let { return it }
+        // 启动参数只接受「https + 本站域名」或「回环调试地址」，
+        // 防止任何 App / 浏览器链接把 exported Activity 拉起来加载钓鱼页。
+        intent?.getStringExtra("url")?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+            if (isAllowedBaseUrl(raw)) return raw
+            Toast.makeText(this, "已忽略不安全的启动地址", Toast.LENGTH_SHORT).show()
+        }
         val saved = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_BASE_URL, null)
-            ?.takeIf { it.isNotBlank() }
+            ?.takeIf { it.isNotBlank() && isAllowedBaseUrl(it) }
         return saved ?: DEFAULT_BASE_URL
+    }
+
+    private fun isAllowedBaseUrl(raw: String): Boolean {
+        val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        val scheme = uri.scheme?.lowercase() ?: return false
+        if (host == "127.0.0.1" || host == "localhost" || host == "10.0.2.2") return true
+        return scheme == "https" && host in PROD_HOSTS
     }
 
     private fun isInternal(uri: Uri): Boolean {
@@ -313,6 +339,14 @@ class MainActivity : ComponentActivity() {
             .setPositiveButton("保存并打开") { _, _ ->
                 val value = input.text.toString().trim().trimEnd('/')
                 if (value.isEmpty()) return@setPositiveButton
+                if (!isAllowedBaseUrl(value)) {
+                    Toast.makeText(
+                        this,
+                        "只接受 https 的群岛站点，或本机调试地址（127.0.0.1 / localhost）",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    return@setPositiveButton
+                }
                 getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                     .edit()
                     .putString(KEY_BASE_URL, value)
@@ -373,13 +407,16 @@ class MainActivity : ComponentActivity() {
         /** 调试期默认走 USB 反向隧道；正式版在错误页或这里改成站点域名。 */
         const val DEFAULT_BASE_URL = "http://127.0.0.1:8787"
 
-        private val INTERNAL_HOSTS = setOf(
-            "127.0.0.1",
-            "localhost",
-            "10.0.2.2",
+        private val PROD_HOSTS = setOf(
             "inlands.mtf.mom",
             "mtf.mom",
             "auth.mtf.mom",
+        )
+
+        private val INTERNAL_HOSTS = PROD_HOSTS + setOf(
+            "127.0.0.1",
+            "localhost",
+            "10.0.2.2",
         )
     }
 }

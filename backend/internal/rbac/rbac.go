@@ -127,6 +127,12 @@ var (
 		PermAdminOps,
 		PermAdminSystem,
 	)
+	// 审核员只做「看 + 审」：不进用户管理、不改站点配置、不发全站通知。
+	reviewerPerms = append(append([]string(nil), memberPerms...),
+		PermAdminAccess,
+		PermAdminReview,
+		PermAdminContent,
+	)
 	superAdminPerms = append(append([]string(nil), staffPerms...),
 		PermAdminRBACManage,
 	)
@@ -162,8 +168,8 @@ var AllRoles = []RoleSpec{
 		Code:        RoleReviewer,
 		Name:        "审核员",
 		Level:       LevelReviewer,
-		Description: "审核与日常秩序管理（默认与管理员同级，可独立收紧）",
-		Permissions: staffPerms,
+		Description: "内容审核与只读后台：不含用户管理、系统配置与全站通知",
+		Permissions: reviewerPerms,
 	},
 	{
 		Code:        RoleMember,
@@ -291,6 +297,15 @@ func minLevelOf(roles []string) int {
 	return best
 }
 
+// MinLevelOf 返回用户当前角色里的最高权限层级（数字越小权限越大）。
+func (s *Service) MinLevelOf(ctx context.Context, userID string) (int, error) {
+	roles, err := s.ListUserRoles(ctx, userID)
+	if err != nil {
+		return LevelPendingGate, err
+	}
+	return minLevelOf(roles), nil
+}
+
 // CanManageRoleChange 校验角色分配操作是否满足权限分级、防越权、防自锁与保底 rootadmin 规则。
 func CanManageRoleChange(actor *Snapshot, targetUserID string, targetCurrentRoles, targetNextRoles []string, rootAdminCount int) error {
 	if actor == nil || !actor.HasPermission(PermAdminRBACManage) {
@@ -379,6 +394,13 @@ func (s *Service) EnsureSeeded(ctx context.Context) error {
 	}
 
 	for _, r := range AllRoles {
+		// 代码矩阵是系统角色的唯一真源：先清掉库里多出来的历史权限（例如
+		// 早期 reviewer 与 admin 完全同权），再按矩阵写入（2026-12-13 审计 §6）。
+		if _, err := s.Store.DB.ExecContext(ctx,
+			`DELETE FROM rbac_role_permissions WHERE role_code = ?`, r.Code,
+		); err != nil {
+			return fmt.Errorf("reset rbac_role_permissions(%s): %w", r.Code, err)
+		}
 		for _, perm := range r.Permissions {
 			if _, err := s.Store.DB.ExecContext(ctx,
 				`INSERT IGNORE INTO rbac_role_permissions (role_code, perm_code) VALUES (?, ?)`,

@@ -3,6 +3,7 @@ package authdomain
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -200,7 +201,7 @@ func (h *Handler) Callback(c *gin.Context) {
 		}
 	}
 
-	sessionID, expiresAt, err := h.createSessionRow(ctx, userID, oidcIssuer, oidcSubject, oidcSid, deviceLabel, encCreds)
+	sessionID, expiresAt, totpRequired, err := h.createSessionRow(ctx, userID, oidcIssuer, oidcSubject, oidcSid, deviceLabel, encCreds)
 	if err != nil {
 		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 		return
@@ -209,31 +210,44 @@ func (h *Handler) Callback(c *gin.Context) {
 	if h.RBAC != nil {
 		_ = h.RBAC.EnsureInitialRoles(ctx, userID, hasAdminClaim, claimAdmin)
 	}
-	h.finishAuthSession(c, userID, sessionID, expiresAt, isNew, isAdmin, profileVersion, prof)
+	h.finishAuthSession(c, userID, sessionID, expiresAt, isNew, isAdmin, profileVersion, prof, totpRequired)
 }
 
-// createSessionRow 写入 auth_sessions 并返回 session_id 与过期时间（Callback 与邮箱登录共用）。
+// createSessionRow 写入 auth_sessions 并返回 session_id、过期时间与是否需要两步验证。
+// 未开启 2FA 的账号直接把会话标记为已验证；开启的用户会话需要 /auth/totp/verify。
 func (h *Handler) createSessionRow(
 	ctx context.Context,
 	userID, issuer, subject string,
 	sid, deviceLabel *string,
 	encCreds sql.NullString,
-) (string, int64, error) {
+) (string, int64, bool, error) {
 	now := time.Now().Unix()
 	sessionID := id.MustNew(id.Sess)
 	expiresAt := now + sessionMaxAgeSeconds
+
+	var totpEnabled bool
+	if err := h.Store.DB.QueryRowContext(ctx,
+		`SELECT totp_enabled FROM users WHERE user_id = ?`, userID,
+	).Scan(&totpEnabled); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", 0, false, err
+	}
+	var verifiedAt sql.NullInt64
+	if !totpEnabled {
+		verifiedAt = sql.NullInt64{Int64: now, Valid: true}
+	}
+
 	_, err := h.Store.DB.ExecContext(ctx,
 		`INSERT INTO auth_sessions (
 			session_id, user_id, oidc_issuer, oidc_subject, oidc_sid, device_label,
-			oidc_credentials_enc, expires_at, created_at, last_seen_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			oidc_credentials_enc, totp_verified_at, expires_at, created_at, last_seen_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		sessionID, userID, issuer, subject, sid, deviceLabel,
-		encCreds, expiresAt, now, now,
+		encCreds, verifiedAt, expiresAt, now, now,
 	)
 	if err != nil {
-		return "", 0, err
+		return "", 0, false, err
 	}
-	return sessionID, expiresAt, nil
+	return sessionID, expiresAt, totpEnabled, nil
 }
 
 // finishAuthSession 解析实时 RBAC 快照并按统一契约输出登录结果（Callback 与邮箱登录共用）。
@@ -244,6 +258,7 @@ func (h *Handler) finishAuthSession(
 	isNew, fallbackAdmin bool,
 	profileVersion int,
 	prof auth.IDPProfile,
+	totpRequired bool,
 ) {
 	var snap *rbac.Snapshot
 	if h.RBAC != nil {
@@ -274,6 +289,7 @@ func (h *Handler) finishAuthSession(
 		"is_new_user":     isNew,
 		"is_admin":        effAdmin,
 		"gate_passed":     effGatePassed,
+		"totp_required":   totpRequired,
 		"roles":           roles,
 		"permissions":     perms,
 		"profile_version": profileVersion,
@@ -305,6 +321,8 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 	var revokedAt sql.NullInt64
 	var expiresAt, lastRefresh int64
 	var credsEnc sql.NullString
+	var totpVerifiedAt sql.NullInt64
+	var totpEnabled bool
 	var status, issuer string
 	var profileVersion int
 	var isAdmin bool
@@ -312,12 +330,15 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 
 	err := h.Store.DB.QueryRowContext(ctx,
 		`SELECT s.revoked_at, s.expires_at, s.last_profile_refresh_at, s.oidc_credentials_enc, s.oidc_issuer,
+		        s.totp_verified_at, u.totp_enabled,
 		        u.status, u.profile_version, u.is_admin, u.name, u.display_name, u.email, u.avatar
 		 FROM auth_sessions s
 		 JOIN users u ON u.user_id = s.user_id
 		 WHERE s.session_id = ? AND s.user_id = ?`,
 		sessionID, userID,
-	).Scan(&revokedAt, &expiresAt, &lastRefresh, &credsEnc, &issuer, &status, &profileVersion, &isAdmin, &name, &displayName, &email, &avatar)
+	).Scan(&revokedAt, &expiresAt, &lastRefresh, &credsEnc, &issuer,
+		&totpVerifiedAt, &totpEnabled,
+		&status, &profileVersion, &isAdmin, &name, &displayName, &email, &avatar)
 	if err != nil || revokedAt.Valid || expiresAt <= now || status == "banned" || status == "deleted" {
 		httpx.SendAuthorizationFailure(c, "token_revoked")
 		return
@@ -429,6 +450,8 @@ func (h *Handler) readOrRefreshProfile(c *gin.Context, refresh bool) {
 		"profile_version": profileVersion,
 		"is_admin":        effAdmin,
 		"gate_passed":     effGatePassed,
+		"totp_enabled":    totpEnabled,
+		"totp_verified":   !totpEnabled || totpVerifiedAt.Valid,
 		"roles":           roles,
 		"permissions":     perms,
 		"profile":         prof,

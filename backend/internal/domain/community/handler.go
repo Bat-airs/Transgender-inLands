@@ -13,6 +13,7 @@ import (
 	"github.com/luminet2023/transgender-inlands/backend/internal/coinexpr"
 	"github.com/luminet2023/transgender-inlands/backend/internal/domain/profiles"
 	"github.com/luminet2023/transgender-inlands/backend/internal/httpx"
+	"github.com/luminet2023/transgender-inlands/backend/internal/ratelimit"
 	"github.com/luminet2023/transgender-inlands/backend/internal/id"
 	"github.com/luminet2023/transgender-inlands/backend/internal/rbac"
 	"github.com/luminet2023/transgender-inlands/backend/internal/store"
@@ -309,6 +310,11 @@ func (h *Handler) ListFriends(c *gin.Context) {
 // POST /backend-api/friend-requests (user scope: social:write)
 func (h *Handler) CreateFriendRequest(c *gin.Context) {
 	userID := auth.UserID(c)
+	if r := ratelimit.Allow(c.Request.Context(), h.Store.Redis, h.Store.RedisPrefix,
+		"friendreq:"+userID, 10, 24*time.Hour); !r.Allowed {
+		httpx.SendRateLimited(c, r.RetryAfter, "今天发送的好友申请太多了，明天再试。")
+		return
+	}
 	var req struct {
 		TargetUserID string `json:"target_user_id"`
 		Message      string `json:"message"`
@@ -749,6 +755,11 @@ func (h *Handler) ListTickets(c *gin.Context) {
 // POST /backend-api/tickets (user scope: tickets:write)
 func (h *Handler) CreateTicket(c *gin.Context) {
 	userID := auth.UserID(c)
+	if r := ratelimit.Allow(c.Request.Context(), h.Store.Redis, h.Store.RedisPrefix,
+		"ticket:"+userID, 5, time.Hour); !r.Allowed {
+		httpx.SendRateLimited(c, r.RetryAfter, "工单提交得太频繁，请稍后再试。")
+		return
+	}
 	var req struct {
 		Subject string `json:"subject"`
 		Body    string `json:"body"`
@@ -789,3 +800,4 @@ func (h *Handler) CreateTicket(c *gin.Context) {
 	httpx.NoStore(c)
 	c.JSON(http.StatusCreated, gin.H{"ticket_id": tid, "subject": subject, "status": "open", "created_at": now})
 }
+

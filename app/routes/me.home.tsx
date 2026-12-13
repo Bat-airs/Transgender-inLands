@@ -54,6 +54,14 @@ interface MeHomeData {
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getServerSession(request);
   if (!session) return redirect("/login?callbackUrl=/me/home");
+  if (session.totp_required) {
+    // 两步验证未完成：业务接口会 403，先用空内容渲染，输入由 TotpGate 挡住。
+    return {
+      userId: session.user.user_id,
+      homeMd: "",
+      gatePassed: Boolean(session.gate_passed),
+    };
+  }
   const me = await backendServerGet<MeHomeData>("profiles/me", session.accessToken);
   return {
     userId: me.user_id,

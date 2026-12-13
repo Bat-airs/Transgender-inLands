@@ -4,7 +4,7 @@ import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { SandboxHtmlFrame } from "~/components/SandboxHtmlFrame";
-import { InlineHtmlBlock } from "~/components/InlineHtmlBlock";
+import { classifyFence } from "~/lib/markdown-fence";
 import { EmbedFrame, parseEmbedId, type EmbedPlatform } from "~/components/EmbedFrame";
 
 const EMBED_LINE_RE = /^@(bilibili|youtube|netease)\s+(.+)$/i;
@@ -189,9 +189,7 @@ export function MarkdownView({ content, compact = false }: MarkdownViewProps) {
     // 代码块 ```
     if (line.trimStart().startsWith("```")) {
       const header = line.trimStart().slice(3).trim();
-      const [lang = "", heightArg = ""] = header.split(/\s+/);
-      const sandboxLang = lang.toLowerCase();
-      const sandboxHeight = Number.parseInt(heightArg, 10);
+      const fence = classifyFence(header);
       const codeLines: string[] = [];
       const startIdx = i;
       i += 1;
@@ -200,19 +198,16 @@ export function MarkdownView({ content, compact = false }: MarkdownViewProps) {
         i += 1;
       }
       if (i < lines.length) i += 1;
-      // ```html 无高度参数：普通 HTML 块（内联渲染、继承主题、脚本不执行）
-      // ```html <高度> / ```sandbox / ```js：沙盒 iframe（可脚本、独立样式、隔离）
-      if (sandboxLang === "html" && !(Number.isFinite(sandboxHeight) && sandboxHeight > 0)) {
-        blocks.push(<InlineHtmlBlock key={`inline-html-${startIdx}`} code={codeLines.join("\n")} />);
-        continue;
-      }
-      if (sandboxLang === "html" || sandboxLang === "sandbox" || sandboxLang === "js") {
+      // 用户 HTML 一律进沙盒 iframe（2026-12-13 安全要求）：
+      // ```html / ```html <高度> / ```sandbox / ```js 全部走 SandboxHtmlFrame，
+      // 脚本只在独立源里执行，碰不到父页面 DOM / Cookie / localStorage。
+      if (fence.kind === "sandbox") {
         blocks.push(
           <SandboxHtmlFrame
             key={`sandbox-${startIdx}`}
             code={codeLines.join("\n")}
-            language={sandboxLang === "js" ? "js" : "html"}
-            initialHeight={Number.isFinite(sandboxHeight) && sandboxHeight > 0 ? sandboxHeight : undefined}
+            language={fence.language}
+            initialHeight={fence.height}
           />,
         );
         continue;

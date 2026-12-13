@@ -316,14 +316,14 @@ func (h *Handler) ConsumeEmailCode(c *gin.Context) {
 		}
 	}
 
-	sessionID, expiresAt, err := h.createSessionRow(
+	sessionID, expiresAt, totpRequired, err := h.createSessionRow(
 		ctx, userID, emailLocalIssuer, "email:"+email, nil, deviceLabel, sql.NullString{},
 	)
 	if err != nil {
 		httpx.SendDetailError(c, http.StatusInternalServerError, "internal_error")
 		return
 	}
-	h.finishAuthSession(c, userID, sessionID, expiresAt, isNew, false, profileVersion, prof)
+	h.finishAuthSession(c, userID, sessionID, expiresAt, isNew, false, profileVersion, prof, totpRequired)
 }
 
 var errRegistrationClosed = errors.New("registration closed")

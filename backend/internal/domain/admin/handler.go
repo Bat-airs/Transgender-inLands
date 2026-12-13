@@ -181,6 +181,15 @@ func (h *Handler) PatchUser(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
+	// 层级保护：不能对同级或更高级的管理员做任何状态变更（审计 §6）。
+	if h.RBAC != nil {
+		actorLevel, aerr := h.RBAC.MinLevelOf(ctx, actorID)
+		targetLevel, terr := h.RBAC.MinLevelOf(ctx, targetID)
+		if aerr == nil && terr == nil && targetLevel <= actorLevel {
+			httpx.SendDetailError(c, http.StatusForbidden, "forbidden")
+			return
+		}
+	}
 	sets := []string{"updated_at = ?"}
 	args := []any{time.Now().Unix()}
 	if req.Status != nil {

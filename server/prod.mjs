@@ -8,6 +8,7 @@ import {
   isProtectedAdminProdAssetPath,
   verifyAdminFromNodeRequest,
 } from "./admin-asset-guard.mjs";
+import { normalizeRequestPath } from "./path-guard.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
@@ -44,6 +45,35 @@ function looksLikeStaticAsset(pathname) {
   return STATIC_EXTENSIONS.has(path.extname(pathname).toLowerCase());
 }
 
+// 一遍过：所有响应都带的基础安全头（HSTS 只在反代给到 https 时加）。
+function applyBaseSecurityHeaders(req, res) {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "media-src 'self' blob: https:",
+      "font-src 'self' data:",
+      "connect-src 'self'",
+      "frame-src 'self' data: blob: https:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join("; "),
+  );
+  const proto = String(req.headers["x-forwarded-proto"] ?? "").split(",")[0].trim();
+  if (proto === "https") {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+}
+
 function sendNotFound(res) {
   res.statusCode = 404;
   res.setHeader("Cache-Control", "private, no-store");
@@ -54,16 +84,13 @@ function sendNotFound(res) {
 async function tryServeStatic(req, res) {
   if (req.method !== "GET" && req.method !== "HEAD") return false;
 
-  const rawPath = (req.url || "/").split("?")[0] || "/";
-  let pathname = rawPath;
-  try {
-    pathname = decodeURIComponent(rawPath);
-  } catch {
+  const pathname = normalizeRequestPath((req.url || "/").split("?")[0] || "/");
+  if (!pathname) {
     sendNotFound(res);
     return true;
   }
 
-  // 强制拦截受保护的管理后台主组件 chunk：非管理员直接 404
+  // 强制拦截受保护的管理后台主组件 chunk：非管理员直接 404（规范化后再判断）
   const isProtectedAdminChunk = isProtectedAdminProdAssetPath(pathname);
   if (isProtectedAdminChunk) {
     const allowed = await verifyAdminFromNodeRequest(req);
@@ -98,7 +125,6 @@ async function tryServeStatic(req, res) {
   res.statusCode = 200;
   res.setHeader("Content-Type", getContentType(resolved));
   res.setHeader("Content-Length", String(stat.size));
-  res.setHeader("X-Content-Type-Options", "nosniff");
   if (isProtectedAdminChunk) {
     res.setHeader("Cache-Control", "private, no-store");
   } else if (pathname.startsWith("/assets/")) {
@@ -131,9 +157,13 @@ const host = process.env.HOST || "0.0.0.0";
 const port = Number(process.env.PORT || "3000");
 
 const server = http.createServer(async (req, res) => {
+  applyBaseSecurityHeaders(req, res);
   try {
     const handled = await tryServeStatic(req, res);
     if (!handled) {
+      // 文档与 .data 响应都带用户态数据（含 accessToken），一律不缓存。
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("Vary", "Cookie");
       rrListener(req, res);
     }
   } catch (err) {
@@ -156,4 +186,3 @@ process.on("unhandledRejection", (reason) => {
 process.on("uncaughtException", (err) => {
   console.error("[prod-server] uncaught exception:", err);
 });
-

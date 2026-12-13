@@ -63,6 +63,12 @@ var businessErrorCatalog = map[string]businessErrorSpec{
 	"code_expired":           {Type: "invalid_request_error", Message: "验证码已过期，请重新获取。", Param: "code"},
 	"code_rate_limited":      {Type: "rate_limit_error", Message: "请求过于频繁，请稍后再试。"},
 	"email_unavailable":      {Type: "api_error", Message: "邮件服务暂时不可用，请稍后再试。"},
+	"totp_required":          {Type: "permission_error", Message: "请先完成两步验证。"},
+	"totp_already_enabled":   {Type: "conflict_error", Message: "两步验证已经开启。"},
+	"totp_setup_required":    {Type: "invalid_request_error", Message: "请先生成两步验证密钥。"},
+	"totp_not_enabled":       {Type: "invalid_request_error", Message: "两步验证尚未开启。"},
+	"totp_code_invalid":      {Type: "invalid_request_error", Message: "验证码不正确，请重新输入。", Param: "code"},
+	"totp_rate_limited":      {Type: "rate_limit_error", Message: "尝试次数过多，请稍后再试。"},
 }
 
 func strPtr(s string) *string {

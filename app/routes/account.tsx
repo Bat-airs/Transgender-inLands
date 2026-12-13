@@ -38,6 +38,7 @@ import { hasPermission, RBAC_PERMS, roleDisplayName } from "~/lib/contracts/rbac
 import { AdaptiveDialog } from "~/components/AdaptiveDialog";
 import { AvatarCropDialog } from "~/components/AvatarCropDialog";
 import { GateRequiredView } from "~/components/GateRequiredView";
+import { TotpSecurityCard } from "~/components/TotpSecurityCard";
 
 interface SessionItem {
   session_id: string;
@@ -118,17 +119,56 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getServerSession(request);
   if (!session) return redirect("/login?callbackUrl=/account");
 
+  // 两步验证还没完成的会话：业务接口会返回 403 totp_required，
+  // 这里直接给空资料让页面渲染（真正的输入被 TotpGate 挡住）。
+  const pendingTotp = Boolean(session.totp_required);
+  const meFallback: MeProfileData = {
+    user_id: session.user.user_id,
+    auth_source: "",
+    idp_profile: {
+      name: session.user.name ?? null,
+      displayName: session.user.displayName ?? null,
+      email: session.user.email ?? null,
+      avatar: session.user.avatar ?? null,
+      profile_version: 0,
+    },
+    status: "active",
+    reviewed: true,
+    panic: false,
+    gate_passed: Boolean(session.gate_passed),
+    city: "",
+    region: "",
+    district: "",
+    gender: "",
+    gender_vis: "hidden",
+    bio: "",
+    intent: [],
+    birthday: "",
+    birthday_vis: "hidden",
+    hrt_start: "",
+    hrt_vis: "hidden",
+    twitter: "",
+    twitter_vis: "hidden",
+    contacts: [],
+    contact_visibility: "request",
+    coin_balance: 0,
+  };
+
   const [me, cfg, sessRes] = await Promise.all([
-    backendServerGet<MeProfileData>("profiles/me", session.accessToken),
+    pendingTotp
+      ? Promise.resolve(meFallback)
+      : backendServerGet<MeProfileData>("profiles/me", session.accessToken),
     backendServerGet<{
       cities: string[];
       genders: Record<string, string>;
       intents: Record<string, string>;
     }>("site/config"),
-    backendServerGet<{ sessions: SessionItem[] }>(
-      "auth/sessions",
-      session.accessToken,
-    ).catch(() => ({ sessions: [] })),
+    pendingTotp
+      ? Promise.resolve({ sessions: [] as SessionItem[] })
+      : backendServerGet<{ sessions: SessionItem[] }>(
+          "auth/sessions",
+          session.accessToken,
+        ).catch(() => ({ sessions: [] as SessionItem[] })),
   ]);
 
   const issuer =
@@ -1171,6 +1211,9 @@ export default function AccountPage() {
 
       {/* 3. 在线设备与会话管理（独立 memo 区块） */}
       <SessionsSection sessions={sessions} onRevalidate={triggerRevalidate} />
+
+      {/* 3.5 两步验证（TOTP） */}
+      <TotpSecurityCard />
 
       {/* 4. 紧急下线与注销（独立 memo 区块，弹窗状态完全与表单隔离） */}
       <SecuritySection panic={me.panic} onRevalidate={triggerRevalidate} />
